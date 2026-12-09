@@ -157,8 +157,10 @@ class ProductBase(BaseModel):
     category: Optional[str] = None
     form: Optional[str] = None
     pack_size: Optional[str] = None
+    description: Optional[str] = None
     ingredients: Optional[str] = None
     benefits: Optional[str] = None
+    why_to_use: Optional[str] = None
     dosage: Optional[str] = None
     usage: Optional[str] = None
     warnings: Optional[str] = None
@@ -178,8 +180,10 @@ class ProductUpdate(BaseModel):
     category: Optional[str] = None
     form: Optional[str] = None
     pack_size: Optional[str] = None
+    description: Optional[str] = None
     ingredients: Optional[str] = None
     benefits: Optional[str] = None
+    why_to_use: Optional[str] = None
     dosage: Optional[str] = None
     usage: Optional[str] = None
     warnings: Optional[str] = None
@@ -188,6 +192,31 @@ class ProductUpdate(BaseModel):
 
 
 class ProductResponse(ProductBase):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+
+class PharmacyProductBase(BaseModel):
+    name: str
+    generic_name: Optional[str] = None
+    drug_class: Optional[str] = None
+    category: Optional[str] = None
+    prescription_required: bool = False
+    description: Optional[str] = None
+    active_ingredients: Optional[str] = None
+    why_to_use: Optional[str] = None
+    typical_regimen: Optional[str] = None
+    warnings: Optional[str] = None
+    health_tags: Optional[str] = None
+
+
+class PharmacyProductCreate(PharmacyProductBase):
+    pass
+
+
+class PharmacyProductResponse(PharmacyProductBase):
     id: int
 
     class Config:
@@ -278,9 +307,27 @@ class ManualLabAnalyzeRequest(BaseModel):
     notes: Optional[str] = None
 
 
+class ExerciseRecommendation(BaseModel):
+    name: str
+    duration: str
+    frequency: str
+    intensity: str
+    why_it_helps: str
+    precaution: Optional[str] = None
+
+
+class DailyRegimenStep(BaseModel):
+    time_of_day: str
+    action: str
+    details: str
+
+
 class SupplementSuggestion(BaseModel):
     name: str
-    source: str  # COMPANY_CATALOG | PHARMACY_OTC
+    source: str  # COMPANY_CATALOG | PHARMACY_OTC | PHARMACY_RX
+    prescription_required: bool = False
+    active_ingredients: Optional[str] = None
+    why_to_use: Optional[str] = None
     rationale: str
     dosage_or_note: str
     safety_status: str = "CAUTION"
@@ -293,6 +340,7 @@ class LabReportResponse(BaseModel):
     filename: str
     report_category: str = "GENERAL_LAB"
     triage_level: str = "ROUTINE_WELLNESS"
+    treat_at_home_safe: bool = True
     doctor_visit_required: bool = False
     doctor_recommendation: Optional[str] = None
     biomarkers: List[BiomarkerItem] = []
@@ -301,6 +349,8 @@ class LabReportResponse(BaseModel):
     home_remedies: List[str] = []
     company_supplements: List[SupplementSuggestion] = []
     pharmacy_options: List[SupplementSuggestion] = []
+    recommended_exercises: List[ExerciseRecommendation] = []
+    daily_regimen: List[DailyRegimenStep] = []
     ai_interpretation: Optional[str] = None
     created_at: Optional[datetime] = None
 
@@ -318,6 +368,8 @@ class CarePlanGenerateRequest(BaseModel):
 class RegimenItem(BaseModel):
     time_of_day: str  # Morning | Afternoon | Evening | Bedtime
     product_name: str
+    source: str = "COMPANY_CATALOG"
+    prescription_required: bool = False
     category: Optional[str] = None
     dosage: str
     safety_status: str = "SAFE"
@@ -331,7 +383,9 @@ class CarePlanResponse(BaseModel):
     title: str
     goal_tags: List[str] = []
     regimen: List[RegimenItem] = []
+    pharmacy_regimen: List[RegimenItem] = []
     dietary_plan: Dict[str, List[str]] = {}
+    recommended_exercises: List[ExerciseRecommendation] = []
     lifestyle_notes: Optional[str] = None
     created_at: Optional[datetime] = None
     approved_at: Optional[datetime] = None

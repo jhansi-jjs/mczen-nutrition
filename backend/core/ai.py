@@ -22,13 +22,13 @@ def generate_clinical_answer(
     """
     system_prompt = (
         "You are McZEN AI, an Ayurvedic & Clinical Nutrition Decision Support System.\n"
-        "Assist clinicians and patients using ONLY the provided product contexts, dietary guidance, "
-        "and patient safety screening results.\n"
-        "Rules:\n"
-        "1. Never invent ingredients, dosages, or pricing (zero pricing policy).\n"
-        "2. If a product has a CAUTION or CONTRAINDICATED safety alert for the patient, highlight it prominently.\n"
-        "3. Include both matching McZEN formulations and general dietary foods to favor/limit when present in context.\n"
-        "4. If information is missing from context, state so clearly."
+        "Assist clinicians and patients using ONLY the provided Company Formulations, Pharmacy Medicines/Supplements, "
+        "Dietary Guidance, Exercise Guidance, and Patient Safety Screening results.\n"
+        "Structure your response clearly to cover:\n"
+        "1. Description, exact ingredients, and why to use any matching Company or Pharmacy option.\n"
+        "2. Can this be managed at home or is a Doctor visit / Prescription required? (Highlight urgent red flags clearly.)\n"
+        "3. Recommended daily regimen, foods to favor/limit, and safe exercises.\n"
+        "4. Prominent CAUTION / CONTRAINDICATED safety alerts if flagged. Never invent prices or fabricate ingredients."
     )
 
     sections: List[str] = ["KNOWLEDGE BASE CONTEXTS:"]
@@ -36,10 +36,11 @@ def generate_clinical_answer(
         sections.append(
             f"- [{p.get('type', 'Product')}] {p.get('name')}\n"
             f"  Category: {p.get('category', 'N/A')}\n"
-            f"  Details/Ingredients: {p.get('ingredients', 'N/A')}\n"
-            f"  Benefits/Limit: {p.get('benefits', 'N/A')}\n"
-            f"  Dosage/Usage: {p.get('dosage', 'N/A')}\n"
-            f"  Warnings/Side Effects: {p.get('side_effects', 'N/A')}"
+            f"  Description / Why to Use: {p.get('description', 'N/A')}\n"
+            f"  Ingredients: {p.get('ingredients', 'N/A')}\n"
+            f"  Benefits / Limit: {p.get('benefits', 'N/A')}\n"
+            f"  Regimen / Dosage: {p.get('dosage', 'N/A')}\n"
+            f"  Warnings / Side Effects: {p.get('side_effects', 'N/A')}"
         )
 
     if patient_profile is not None:

@@ -15,6 +15,8 @@ import {
   Pill,
   ShoppingBag,
   ShieldAlert,
+  Dumbbell,
+  Clock,
 } from "lucide-react";
 import api from "@/lib/api";
 import { BiomarkerItem, LabReport } from "@/types/clinical";
@@ -280,7 +282,7 @@ export default function LabAnalyzerPanel({ targetPatientId }: Props) {
                   </div>
                 </div>
 
-                {/* Doctor Required / Triage Banner */}
+                {/* Doctor Required / Treat at Home Triage Banner */}
                 <div
                   className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
                     isUrgent
@@ -294,10 +296,10 @@ export default function LabAnalyzerPanel({ targetPatientId }: Props) {
                   <div className="space-y-1">
                     <div className="font-extrabold uppercase tracking-wide">
                       {isUrgent
-                        ? "Urgent Doctor / Oncologist Consultation Required"
+                        ? "Cannot Treat at Home — Urgent Doctor / Oncologist Consultation Required"
                         : isFollowup
-                        ? "Doctor Follow-Up Recommended"
-                        : "No Urgent Doctor Escalation Triggered"}
+                        ? "Doctor Follow-Up Recommended Before Self-Treatment"
+                        : "Safe for Routine Home Care & Wellness Support"}
                     </div>
                     <p className="leading-relaxed">{rep.doctor_recommendation}</p>
                   </div>
@@ -389,14 +391,59 @@ export default function LabAnalyzerPanel({ targetPatientId }: Props) {
                       </div>
                       {rep.pharmacy_options.map((s, i) => (
                         <div key={i} className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1">
-                          <div className="font-bold text-slate-900">{s.name}</div>
-                          <div className="text-slate-700">{s.rationale}</div>
-                          <div className="text-[11px] text-slate-600">{s.dosage_or_note}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">{s.name}</span>
+                            <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${s.prescription_required ? "bg-red-100 text-red-900" : "bg-blue-100 text-blue-900"}`}>
+                              {s.prescription_required ? "Rx Required" : "Pharmacy OTC"}
+                            </span>
+                          </div>
+                          {s.active_ingredients && (
+                            <div className="text-[11px] text-slate-600"><strong>Ingredients:</strong> {s.active_ingredients}</div>
+                          )}
+                          <div className="text-slate-700">{s.why_to_use || s.rationale}</div>
+                          <div className="text-[11px] text-slate-600"><strong>Regimen:</strong> {s.dosage_or_note}</div>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
+
+                {/* Daily Regimen & Recommended Exercises */}
+                {(rep.daily_regimen.length > 0 || rep.recommended_exercises.length > 0) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {rep.daily_regimen.length > 0 && (
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                        <div className="font-bold text-[#0F2942] flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-[#0D7A5F]" /> Recommended Daily Regimen
+                        </div>
+                        {rep.daily_regimen.map((step, i) => (
+                          <div key={i} className="p-2 rounded-lg bg-white border border-slate-200">
+                            <div className="font-bold text-[#0D7A5F]">{step.time_of_day} — {step.action}</div>
+                            <div className="text-slate-700 mt-0.5">{step.details}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {rep.recommended_exercises.length > 0 && (
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                        <div className="font-bold text-[#0F2942] flex items-center gap-1.5">
+                          <Dumbbell className="w-4 h-4 text-amber-700" /> Recommended Exercises
+                        </div>
+                        {rep.recommended_exercises.map((ex, i) => (
+                          <div key={i} className="p-2 rounded-lg bg-white border border-slate-200 space-y-0.5">
+                            <div className="font-bold text-slate-900">{ex.name}</div>
+                            <div className="text-[11px] text-[#0D7A5F] font-semibold">
+                              {ex.duration} • {ex.frequency} • {ex.intensity}
+                            </div>
+                            <div className="text-slate-700">{ex.why_it_helps}</div>
+                            {ex.precaution && <div className="text-[11px] text-amber-800 font-medium">Note: {ex.precaution}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {rep.ai_interpretation && (
                   <div className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200">

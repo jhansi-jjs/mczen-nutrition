@@ -20,6 +20,17 @@ def test_zero_pricing_policy_across_catalog_endpoints(client):
     forbidden = {"mrp", "dp", "ip", "price", "retail_price"}
     for p in products:
         assert forbidden.isdisjoint(set(p.keys()))
+        assert p.get("description")
+        assert p.get("why_to_use")
+
+    res_pharm = client.get("/pharmacy-products")
+    assert res_pharm.status_code == 200
+    pharm = res_pharm.json()
+    assert len(pharm) == 12
+    for pp in pharm:
+        assert forbidden.isdisjoint(set(pp.keys()))
+        assert pp.get("active_ingredients")
+        assert pp.get("why_to_use")
 
     res_food = client.get("/food-guidance")
     assert res_food.status_code == 200
@@ -120,6 +131,9 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert len(lab_data["home_remedies"]) > 0
     assert len(lab_data["company_supplements"]) > 0
     assert len(lab_data["pharmacy_options"]) > 0
+    assert len(lab_data["recommended_exercises"]) > 0
+    assert len(lab_data["daily_regimen"]) == 4
+    assert lab_data["treat_at_home_safe"] is False
 
     onc_res = client.post(
         "/labs/analyze-panel",
@@ -133,6 +147,7 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert onc_res.json()["report_category"] == "ONCOLOGY_SCREENING"
     assert onc_res.json()["triage_level"] == "URGENT_DOCTOR_REQUIRED"
     assert onc_res.json()["doctor_visit_required"] is True
+    assert onc_res.json()["treat_at_home_safe"] is False
 
     # 4. Care Plan Generation (Patient -> DRAFT; Patient cannot approve; Doctor approves)
     cp_res = client.post(
@@ -143,6 +158,8 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert cp_res.status_code == 201
     plan_id = cp_res.json()["id"]
     assert cp_res.json()["status"] == "DRAFT"
+    assert len(cp_res.json()["pharmacy_regimen"]) > 0
+    assert len(cp_res.json()["recommended_exercises"]) > 0
 
     patient_approve = client.patch(f"/care-plans/{plan_id}/approve", headers=p_headers)
     assert patient_approve.status_code == 403

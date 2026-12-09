@@ -22,6 +22,7 @@ import {
   Users,
   Settings,
   Activity,
+  Pill,
 } from "lucide-react";
 import api from "@/lib/api";
 import {
@@ -30,6 +31,7 @@ import {
   ChatSession,
   FoodGuidanceItem,
   PatientProfile,
+  PharmacyProduct,
   Product,
   SystemStatus,
   UserProfile,
@@ -40,8 +42,10 @@ import LabAnalyzerPanel from "@/components/LabAnalyzerPanel";
 import CarePlanPanel from "@/components/CarePlanPanel";
 import ClinicianRosterPanel from "@/components/ClinicianRosterPanel";
 import AdminConsolePanel from "@/components/AdminConsolePanel";
+import CatalogAndPharmacyPanel from "@/components/CatalogAndPharmacyPanel";
+import ProductDetailModal from "@/components/ProductDetailModal";
 
-type ActiveTab = "chat" | "dosha" | "labs" | "care_plans" | "roster" | "admin";
+type ActiveTab = "chat" | "dosha" | "labs" | "care_plans" | "catalog" | "roster" | "admin";
 
 const WELCOME_MSG: ChatMessage = {
   id: "welcome",
@@ -56,9 +60,13 @@ export default function DashboardPage() {
   const [statusError, setStatusError] = useState(false);
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [pharmacyProducts, setPharmacyProducts] = useState<PharmacyProduct[]>([]);
   const [foodTags, setFoodTags] = useState<FoodGuidanceItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productError, setProductError] = useState(false);
+
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailPharmacy, setDetailPharmacy] = useState<PharmacyProduct | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
   const [assessmentModalOpen, setAssessmentModalOpen] = useState(false);
@@ -84,9 +92,10 @@ export default function DashboardPage() {
   const fetchProducts = useCallback(() => {
     setLoadingProducts(true);
     setProductError(false);
-    Promise.all([api.get("/products"), api.get("/food-guidance")])
-      .then(([pRes, fRes]) => {
+    Promise.all([api.get("/products"), api.get("/pharmacy-products"), api.get("/food-guidance")])
+      .then(([pRes, phRes, fRes]) => {
         setProducts(pRes.data || []);
+        setPharmacyProducts(phRes.data || []);
         setFoodTags(fRes.data || []);
       })
       .catch(() => setProductError(true))
@@ -269,6 +278,7 @@ export default function DashboardPage() {
   const tabs: { id: ActiveTab; label: string; shortLabel: string; icon: React.ReactNode; visible: boolean }[] = [
     { id: "chat", label: "Clinical Chat", shortLabel: "Chat", icon: <Stethoscope className="w-4 h-4" />, visible: true },
     { id: "labs", label: "Lab & OCR Scan", shortLabel: "Lab OCR", icon: <Microscope className="w-4 h-4" />, visible: true },
+    { id: "catalog", label: "Catalog & Pharmacy", shortLabel: "Catalog", icon: <Pill className="w-4 h-4" />, visible: true },
     { id: "dosha", label: "Dosha & History", shortLabel: "Dosha", icon: <Activity className="w-4 h-4" />, visible: true },
     { id: "care_plans", label: "Care Plans & PDF", shortLabel: "Plans", icon: <CalendarCheck className="w-4 h-4" />, visible: true },
     { id: "roster", label: "Patient Roster", shortLabel: "Roster", icon: <Users className="w-4 h-4" />, visible: isClinician },
@@ -587,6 +597,15 @@ export default function DashboardPage() {
 
           {activeTab === "labs" && <LabAnalyzerPanel targetPatientId={targetPatientId} />}
 
+          {activeTab === "catalog" && (
+            <CatalogAndPharmacyPanel
+              products={products}
+              pharmacyProducts={pharmacyProducts}
+              onSelectProduct={(p) => setDetailProduct(p)}
+              onSelectPharmacy={(pp) => setDetailPharmacy(pp)}
+            />
+          )}
+
           {activeTab === "care_plans" && (
             <CarePlanPanel
               userRole={userProfile?.role || "PATIENT"}
@@ -635,9 +654,11 @@ export default function DashboardPage() {
             ) : products.length > 0 ? (
               <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
                 {products.map((p) => (
-                  <div
+                  <button
                     key={p.id}
-                    className="p-3 bg-slate-50 rounded-xl border border-slate-200 hover:border-[#0D7A5F] transition-all space-y-1"
+                    type="button"
+                    onClick={() => setDetailProduct(p)}
+                    className="w-full text-left p-3 bg-slate-50 rounded-xl border border-slate-200 hover:border-[#0D7A5F] transition-all space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="font-bold text-sm text-slate-900 truncate">{p.name}</h4>
@@ -648,9 +669,9 @@ export default function DashboardPage() {
                       )}
                     </div>
                     <p className="text-xs text-slate-600 line-clamp-2">
-                      {p.benefits || p.ingredients}
+                      {p.description || p.benefits || p.ingredients}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -684,6 +705,15 @@ export default function DashboardPage() {
         existingProfile={targetPatientProfile}
         targetPatientId={targetPatientId}
         onCompleted={handleAssessmentCompleted}
+      />
+
+      <ProductDetailModal
+        product={detailProduct}
+        pharmacyItem={detailPharmacy}
+        onClose={() => {
+          setDetailProduct(null);
+          setDetailPharmacy(null);
+        }}
       />
     </div>
   );

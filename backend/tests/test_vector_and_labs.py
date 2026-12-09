@@ -22,12 +22,13 @@ def test_biomarker_evaluation_and_oncology_triage():
         BiomarkerItem(name="HbA1c", value="6.4", unit="%"),
         BiomarkerItem(name="Hemoglobin", value="14.0", unit="g/dL"),
     ]
-    evaluated, flags, tags, cat, doc_req, triage, _ = evaluate_biomarkers(items)
+    evaluated, flags, tags, cat, home_safe, doc_req, triage, _ = evaluate_biomarkers(items)
     statuses = {b.name: b.status for b in evaluated}
     assert statuses["Vitamin D3"] == "LOW"
     assert statuses["HbA1c"] == "HIGH"
     assert statuses["Hemoglobin"] == "NORMAL"
     assert len(flags) == 2
+    assert home_safe is False
     assert doc_req is True
     assert triage == "DOCTOR_FOLLOWUP_RECOMMENDED"
     assert "bone_health" in tags
@@ -37,8 +38,9 @@ def test_biomarker_evaluation_and_oncology_triage():
         BiomarkerItem(name="CA-125", value="68.0", unit="U/mL"),
         BiomarkerItem(name="Mammogram Impression", value="BI-RADS 4 suspicious nodule", unit=""),
     ]
-    eval_onc, flags_onc, _, cat_onc, doc_onc, triage_onc, reason_onc = evaluate_biomarkers(onc_items)
+    eval_onc, flags_onc, _, cat_onc, home_onc, doc_onc, triage_onc, reason_onc = evaluate_biomarkers(onc_items)
     assert cat_onc == "ONCOLOGY_SCREENING"
+    assert home_onc is False
     assert doc_onc is True
     assert triage_onc == "URGENT_DOCTOR_REQUIRED"
     assert "ONCOLOGIST" in reason_onc.upper()

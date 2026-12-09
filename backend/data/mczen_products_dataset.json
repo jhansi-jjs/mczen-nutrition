@@ -49,7 +49,13 @@
       "category": "General multivitamin / multimineral nutraceutical",
       "form": "Tablets",
       "pack_size": "3x10 tablets",
-      "ingredients": [],
+      "description": "Daily comprehensive multivitamin, multimineral, amino acid, and phytonutrient tablet engineered to bridge nutritional gaps and support cellular immunity and muscle recovery.",
+      "why_to_use": "Use when experiencing daily nutritional insufficiency, low dietary micronutrient diversity, post-workout fatigue, or general recovery needs.",
+      "ingredients": [
+        {"name": "Multivitamin & Multimineral Complex", "amount": "Daily blend (verify exact panel on physical box)"},
+        {"name": "Antioxidant Phytonutrient Complex", "amount": "Plant-derived cellular antioxidants"},
+        {"name": "Essential Amino Acid Blend", "amount": "Muscle recovery & daily tissue support"}
+      ],
       "benefits": [
         "Multivitamin & Multimineral - fills nutritional gaps, supports overall well-being",
         "Antioxidant Support - protects cells from oxidative stress & free radicals",

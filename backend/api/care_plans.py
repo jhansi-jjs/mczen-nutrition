@@ -12,7 +12,7 @@ from api.deps import (
 )
 from database import get_db
 from models import CarePlan, User, UserRole
-from schemas import CarePlanGenerateRequest, CarePlanResponse, RegimenItem
+from schemas import CarePlanGenerateRequest, CarePlanResponse, ExerciseRecommendation, RegimenItem
 from services.audit_service import log_audit
 from services.care_plan_service import build_care_plan
 
@@ -22,7 +22,14 @@ router = APIRouter(prefix="/care-plans", tags=["Personalized Care Plans"])
 def _serialize_plan(plan: CarePlan) -> CarePlanResponse:
     goals = json.loads(plan.goal_tags_json) if plan.goal_tags_json else []
     regimen = [RegimenItem(**r) for r in (json.loads(plan.regimen_json) if plan.regimen_json else [])]
+    pharmacy_regimen = [
+        RegimenItem(**r) for r in (json.loads(plan.pharmacy_regimen_json) if plan.pharmacy_regimen_json else [])
+    ]
     diet = json.loads(plan.dietary_plan_json) if plan.dietary_plan_json else {}
+    exercises = [
+        ExerciseRecommendation(**e)
+        for e in (json.loads(plan.recommended_exercises_json) if plan.recommended_exercises_json else [])
+    ]
     return CarePlanResponse(
         id=plan.id,
         patient_id=plan.patient_id,
@@ -30,7 +37,9 @@ def _serialize_plan(plan: CarePlan) -> CarePlanResponse:
         title=plan.title,
         goal_tags=goals,
         regimen=regimen,
+        pharmacy_regimen=pharmacy_regimen,
         dietary_plan=diet,
+        recommended_exercises=exercises,
         lifestyle_notes=plan.lifestyle_notes,
         created_at=plan.created_at,
         approved_at=plan.approved_at,
@@ -57,7 +66,9 @@ def generate_care_plan(
         title=title,
         goal_tags_json=json.dumps(built["goal_tags"]),
         regimen_json=json.dumps(built["regimen"]),
+        pharmacy_regimen_json=json.dumps(built["pharmacy_regimen"]),
         dietary_plan_json=json.dumps(built["dietary_plan"]),
+        recommended_exercises_json=json.dumps(built["recommended_exercises"]),
         lifestyle_notes=str(built["lifestyle_notes"]),
         approved_at=datetime.now(timezone.utc) if is_clinician else None,
     )

@@ -12,6 +12,7 @@ from models import (
     ChatMessage,
     FoodGuidance,
     LabReport,
+    PharmacyProduct,
     Product,
     User,
     UserRole,
@@ -36,6 +37,7 @@ def get_admin_metrics(
         "counts": {
             "users": db.query(User).count(),
             "products": db.query(Product).count(),
+            "pharmacy_products": db.query(PharmacyProduct).count(),
             "food_guidance": db.query(FoodGuidance).count(),
             "assessments": db.query(Assessment).count(),
             "lab_reports": db.query(LabReport).count(),

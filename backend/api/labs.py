@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 from api.deps import get_current_active_user, resolve_target_patient_profile
 from database import get_db
 from models import LabReport, User
-from schemas import BiomarkerItem, LabReportResponse, ManualLabAnalyzeRequest, SupplementSuggestion
+from schemas import (
+    BiomarkerItem,
+    DailyRegimenStep,
+    ExerciseRecommendation,
+    LabReportResponse,
+    ManualLabAnalyzeRequest,
+    SupplementSuggestion,
+)
 from services.audit_service import log_audit
 from services.lab_service import (
     build_supportive_recommendations,
@@ -31,12 +38,21 @@ def _serialize_lab(row: LabReport) -> LabReportResponse:
         SupplementSuggestion(**s)
         for s in (json.loads(row.pharmacy_options_json) if row.pharmacy_options_json else [])
     ]
+    exercises = [
+        ExerciseRecommendation(**e)
+        for e in (json.loads(row.recommended_exercises_json) if row.recommended_exercises_json else [])
+    ]
+    regimen = [
+        DailyRegimenStep(**r)
+        for r in (json.loads(row.daily_regimen_json) if row.daily_regimen_json else [])
+    ]
     return LabReportResponse(
         id=row.id,
         patient_id=row.patient_id,
         filename=row.filename,
         report_category=row.report_category or "GENERAL_LAB",
         triage_level=row.triage_level or "ROUTINE_WELLNESS",
+        treat_at_home_safe=True if row.treat_at_home_safe is None else bool(row.treat_at_home_safe),
         doctor_visit_required=bool(row.doctor_visit_required),
         doctor_recommendation=row.doctor_recommendation,
         biomarkers=biomarkers,
@@ -45,6 +61,8 @@ def _serialize_lab(row: LabReport) -> LabReportResponse:
         home_remedies=remedies,
         company_supplements=company_supps,
         pharmacy_options=pharmacy_supps,
+        recommended_exercises=exercises,
+        daily_regimen=regimen,
         ai_interpretation=row.ai_interpretation,
         created_at=row.created_at,
     )
@@ -65,12 +83,13 @@ def _persist_lab_analysis(
         risk_flags,
         tags,
         report_category,
+        treat_at_home_safe,
         doctor_required,
         triage_level,
         doctor_reason,
     ) = evaluate_biomarkers(raw_biomarkers, notes=notes)
 
-    home_remedies, company_supps, pharmacy_supps = build_supportive_recommendations(
+    home_remedies, company_supps, pharmacy_supps, exercises, regimen = build_supportive_recommendations(
         db=db,
         biomarkers=evaluated,
         risk_flags=risk_flags,
@@ -94,6 +113,7 @@ def _persist_lab_analysis(
         filename=filename,
         report_category=report_category,
         triage_level=triage_level,
+        treat_at_home_safe=treat_at_home_safe,
         doctor_visit_required=doctor_required,
         doctor_recommendation=doctor_reason,
         biomarkers_json=json.dumps([b.model_dump() for b in evaluated]),
@@ -102,6 +122,8 @@ def _persist_lab_analysis(
         home_remedies_json=json.dumps(home_remedies),
         company_supplements_json=json.dumps([s.model_dump() for s in company_supps]),
         pharmacy_options_json=json.dumps([s.model_dump() for s in pharmacy_supps]),
+        recommended_exercises_json=json.dumps([e.model_dump() for e in exercises]),
+        daily_regimen_json=json.dumps([r.model_dump() for r in regimen]),
         ai_interpretation=interpretation,
     )
     db.add(record)

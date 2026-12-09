@@ -84,14 +84,39 @@ class Product(Base):
     category = Column(String, nullable=True)
     form = Column(String, nullable=True)
     pack_size = Column(String, nullable=True)
+    description = Column(Text, nullable=True)
     ingredients = Column(Text, nullable=True)
     benefits = Column(Text, nullable=True)
+    why_to_use = Column(Text, nullable=True)
     dosage = Column(Text, nullable=True)
     usage = Column(Text, nullable=True)
     warnings = Column(Text, nullable=True)
     health_tags = Column(Text, nullable=True)
     side_effects = Column(Text, nullable=True)
     image_url = Column(String, nullable=True)
+
+    embedding = Column(EmbeddingVector(3072))
+
+
+class PharmacyProduct(Base):
+    """
+    Standard Pharmacy OTC Supplements & Prescription Medicines Database.
+    Zero-pricing policy enforced — strictly clinical/educational.
+    """
+    __tablename__ = "pharmacy_products"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, index=True, nullable=False)
+    generic_name = Column(String, nullable=True)
+    drug_class = Column(String, nullable=True)
+    category = Column(String, nullable=True)
+    prescription_required = Column(Boolean, default=False)
+    description = Column(Text, nullable=True)
+    active_ingredients = Column(Text, nullable=True)
+    why_to_use = Column(Text, nullable=True)
+    typical_regimen = Column(Text, nullable=True)
+    warnings = Column(Text, nullable=True)
+    health_tags = Column(Text, nullable=True)
 
     embedding = Column(EmbeddingVector(3072))
 
@@ -174,6 +199,7 @@ class LabReport(Base):
     filename = Column(String, nullable=False)
     report_category = Column(String, default="GENERAL_LAB")  # GENERAL_LAB | ONCOLOGY_SCREENING
     triage_level = Column(String, default="ROUTINE_WELLNESS")  # URGENT_DOCTOR_REQUIRED | DOCTOR_FOLLOWUP_RECOMMENDED | ROUTINE_WELLNESS
+    treat_at_home_safe = Column(Boolean, default=True)
     doctor_visit_required = Column(Boolean, default=False)
     doctor_recommendation = Column(Text, nullable=True)
     biomarkers_json = Column(Text, nullable=True)
@@ -182,6 +208,8 @@ class LabReport(Base):
     home_remedies_json = Column(Text, nullable=True)
     company_supplements_json = Column(Text, nullable=True)
     pharmacy_options_json = Column(Text, nullable=True)
+    recommended_exercises_json = Column(Text, nullable=True)
+    daily_regimen_json = Column(Text, nullable=True)
     ai_interpretation = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -199,7 +227,9 @@ class CarePlan(Base):
     title = Column(String, nullable=False)
     goal_tags_json = Column(Text, nullable=True)
     regimen_json = Column(Text, nullable=True)
+    pharmacy_regimen_json = Column(Text, nullable=True)
     dietary_plan_json = Column(Text, nullable=True)
+    recommended_exercises_json = Column(Text, nullable=True)
     lifestyle_notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     approved_at = Column(DateTime(timezone=True), nullable=True)

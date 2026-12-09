@@ -7,7 +7,7 @@ export interface SafetyAlert {
 export interface RAGProductSource {
   id: number;
   name: string;
-  source_type?: "product" | "food_guidance";
+  source_type?: "product" | "pharmacy" | "food_guidance";
   category?: string;
   relevance_score: number;
 }
@@ -69,16 +69,34 @@ export interface Product {
   id: number;
   name: string;
   brand_line?: string;
+  manufacturer?: string;
   category?: string;
   form?: string;
   pack_size?: string;
+  description?: string;
   ingredients?: string;
   benefits?: string;
+  why_to_use?: string;
   dosage?: string;
   usage?: string;
   warnings?: string;
   health_tags?: string;
   side_effects?: string;
+}
+
+export interface PharmacyProduct {
+  id: number;
+  name: string;
+  generic_name?: string;
+  drug_class?: string;
+  category?: string;
+  prescription_required: boolean;
+  description?: string;
+  active_ingredients?: string;
+  why_to_use?: string;
+  typical_regimen?: string;
+  warnings?: string;
+  health_tags?: string;
 }
 
 export interface FoodGuidanceItem {
@@ -126,9 +144,27 @@ export interface BiomarkerItem {
   status: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
 }
 
+export interface ExerciseRecommendation {
+  name: string;
+  duration: string;
+  frequency: string;
+  intensity: string;
+  why_it_helps: string;
+  precaution?: string;
+}
+
+export interface DailyRegimenStep {
+  time_of_day: string;
+  action: string;
+  details: string;
+}
+
 export interface SupplementSuggestion {
   name: string;
-  source: "COMPANY_CATALOG" | "PHARMACY_OTC";
+  source: "COMPANY_CATALOG" | "PHARMACY_OTC" | "PHARMACY_RX";
+  prescription_required: boolean;
+  active_ingredients?: string;
+  why_to_use?: string;
   rationale: string;
   dosage_or_note: string;
   safety_status: string;
@@ -141,6 +177,7 @@ export interface LabReport {
   filename: string;
   report_category: "GENERAL_LAB" | "ONCOLOGY_SCREENING";
   triage_level: "URGENT_DOCTOR_REQUIRED" | "DOCTOR_FOLLOWUP_RECOMMENDED" | "ROUTINE_WELLNESS";
+  treat_at_home_safe: boolean;
   doctor_visit_required: boolean;
   doctor_recommendation?: string;
   biomarkers: BiomarkerItem[];
@@ -149,6 +186,8 @@ export interface LabReport {
   home_remedies: string[];
   company_supplements: SupplementSuggestion[];
   pharmacy_options: SupplementSuggestion[];
+  recommended_exercises: ExerciseRecommendation[];
+  daily_regimen: DailyRegimenStep[];
   ai_interpretation?: string;
   created_at?: string;
 }
@@ -156,6 +195,8 @@ export interface LabReport {
 export interface RegimenItem {
   time_of_day: string;
   product_name: string;
+  source?: string;
+  prescription_required?: boolean;
   category?: string;
   dosage: string;
   safety_status: string;
@@ -169,10 +210,12 @@ export interface CarePlan {
   title: string;
   goal_tags: string[];
   regimen: RegimenItem[];
+  pharmacy_regimen: RegimenItem[];
   dietary_plan: {
     foods_to_favor?: string[];
     foods_to_limit?: string[];
   };
+  recommended_exercises: ExerciseRecommendation[];
   lifestyle_notes?: string;
   created_at?: string;
   approved_at?: string;

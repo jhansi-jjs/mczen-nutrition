@@ -4,11 +4,12 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from core.ai import get_embedding
-from models import FoodGuidance, PatientProfile
-from schemas import BiomarkerItem, SupplementSuggestion
+from models import PatientProfile
+from schemas import BiomarkerItem, DailyRegimenStep, ExerciseRecommendation, SupplementSuggestion
+from services.exercise_service import build_exercises_and_regimen
 from services.llm_router import analyze_image_with_vision, generate_chat_completion
 from services.safety_service import evaluate_product_safety
-from services.vector_service import search_food_guidance, search_products
+from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
 
 
 BIOMARKER_TAG_RULES: Dict[str, Dict[str, object]] = {
@@ -56,10 +57,10 @@ ONCOLOGY_TEXT_KEYWORDS = (
 def evaluate_biomarkers(
     biomarkers: List[BiomarkerItem],
     notes: Optional[str] = None,
-) -> Tuple[List[BiomarkerItem], List[str], List[str], str, bool, str, str]:
+) -> Tuple[List[BiomarkerItem], List[str], List[str], str, bool, bool, str, str]:
     """
     Evaluates numeric & qualitative findings against clinical/oncology screening thresholds.
-    Returns (evaluated_items, risk_flags, tags, report_category, doctor_required, triage_level, doctor_reason).
+    Returns (evaluated_items, risk_flags, tags, report_category, treat_at_home_safe, doctor_required, triage_level, doctor_reason).
     """
     evaluated: List[BiomarkerItem] = []
     risk_flags: List[str] = []
@@ -101,7 +102,6 @@ def evaluate_biomarkers(
                     status = "NORMAL"
                 break
 
-        # Qualitative / pathology / imaging red flags
         combined_text = f"{name_l} {val_l}"
         if any(kw in combined_text for kw in ONCOLOGY_TEXT_KEYWORDS):
             oncology_hit = True
@@ -135,27 +135,30 @@ def evaluate_biomarkers(
     if oncology_hit:
         report_category = "ONCOLOGY_SCREENING"
         triage_level = "URGENT_DOCTOR_REQUIRED"
+        treat_at_home_safe = False
         doctor_required = True
         doctor_reason = (
-            "DOCTOR / ONCOLOGIST CONSULTATION REQUIRED: Abnormal tumor-marker, hematology, or suspicious pathology/imaging "
-            "findings were detected. Home remedies and supplements CANNOT diagnose, treat, or cure cancer—book an urgent "
-            "clinical evaluation (e.g., confirmatory imaging or specialist consult)."
+            "CANNOT BE TREATED AT HOME — URGENT ONCOLOGIST / PHYSICIAN CONSULTATION REQUIRED: Abnormal tumor-marker, "
+            "hematology, or suspicious pathology/imaging findings were detected. Home remedies, exercises, and supplements "
+            "cannot diagnose or treat cancer—book confirmatory specialist evaluation promptly."
         )
     elif general_abnormal:
         report_category = "GENERAL_LAB"
         triage_level = "DOCTOR_FOLLOWUP_RECOMMENDED"
+        treat_at_home_safe = False
         doctor_required = True
         doctor_reason = (
-            "PHYSICIAN FOLLOW-UP RECOMMENDED: One or more biomarkers are outside standard reference ranges. Review these "
-            "results with your doctor before starting targeted supplements."
+            "DOCTOR CONSULTATION RECOMMENDED BEFORE SELF-TREATMENT: One or more markers are outside standard reference "
+            "ranges. Mild nutritional support can begin alongside lifestyle care, but review this panel with a physician."
         )
     else:
         report_category = "GENERAL_LAB"
         triage_level = "ROUTINE_WELLNESS"
+        treat_at_home_safe = True
         doctor_required = False
         doctor_reason = (
-            "NO URGENT RED FLAGS DETECTED: Evaluated markers fall within standard reference ranges. Continue routine "
-            "preventive checkups and balanced nutrition."
+            "SAFE FOR ROUTINE HOME WELLNESS CARE: Evaluated markers fall within standard reference ranges. Continue "
+            "preventive checkups, balanced diet, and daily movement."
         )
 
     if not tags_set:
@@ -166,6 +169,7 @@ def evaluate_biomarkers(
         risk_flags,
         sorted(tags_set),
         report_category,
+        treat_at_home_safe,
         doctor_required,
         triage_level,
         doctor_reason,
@@ -179,19 +183,22 @@ def build_supportive_recommendations(
     recommended_tags: List[str],
     triage_level: str,
     profile: Optional[PatientProfile],
-) -> Tuple[List[str], List[SupplementSuggestion], List[SupplementSuggestion]]:
+) -> Tuple[
+    List[str],
+    List[SupplementSuggestion],
+    List[SupplementSuggestion],
+    List[ExerciseRecommendation],
+    List[DailyRegimenStep],
+]:
     """
-    Dynamically queries the DB knowledge base (FoodGuidance + Product) to assemble:
-    - Safe supportive home remedies / dietary practices
-    - Safety-screened Company Catalog supplements
-    - General pharmacy / OTC options to discuss with a physician
+    Dynamically queries ALL THREE DB knowledge bases (FoodGuidance, Product, PharmacyProduct)
+    and constructs exercises + daily regimen.
     """
-    query_text = " ".join(
-        recommended_tags + [b.name for b in biomarkers if b.status != "NORMAL"] + risk_flags
-    ) or "general immunity wellness"
+    abnormal_terms = [f"{b.name} {b.status}" for b in biomarkers if b.status != "NORMAL"]
+    query_text = " ".join(recommended_tags + abnormal_terms + risk_flags) or "general immunity wellness"
     q_vec = get_embedding(query_text, allow_offline_fallback=True)
 
-    # 1. Dynamic home remedies / dietary guidance from FoodGuidance DB table
+    # 1. Dynamic home remedies / dietary guidance from FoodGuidance DB
     food_hits = search_food_guidance(db, q_vec, limit=2)
     home_remedies: List[str] = []
     for fg, _ in food_hits:
@@ -213,80 +220,54 @@ def build_supportive_recommendations(
     company_supplements: List[SupplementSuggestion] = []
     for prod, score in product_hits:
         alert = evaluate_product_safety(prod, profile, oncology_context=oncology_ctx)
-        if alert.severity == "CONTRAINDICATED" and triage_level == "URGENT_DOCTOR_REQUIRED":
-            # Still surface explicitly why it is contraindicated or skip unsafe recommendations
-            pass
         company_supplements.append(
             SupplementSuggestion(
                 name=prod.name,
                 source="COMPANY_CATALOG",
-                rationale=f"Matched {prod.category or 'formulation'} (similarity {round(score * 100)}%)",
+                prescription_required=False,
+                active_ingredients=prod.ingredients,
+                why_to_use=prod.why_to_use or prod.benefits,
+                rationale=f"Company Catalog match ({prod.category or 'formulation'}, {round(score * 100)}% relevance)",
                 dosage_or_note=prod.usage or prod.dosage or "As directed by healthcare practitioner",
                 safety_status=alert.severity,
                 safety_note=alert.reason,
             )
         )
 
-    # 3. General Pharmacy / OTC Support mapped to actual abnormal markers
+    # 3. Dynamic Pharmacy Medicines & OTC Supplements from PharmacyProduct DB
+    pharm_hits = search_pharmacy_products(db, q_vec, limit=3)
     pharmacy_options: List[SupplementSuggestion] = []
-    marker_names_abnormal = " ".join(b.name.lower() for b in biomarkers if b.status != "NORMAL")
-    if "vitamin d" in marker_names_abnormal:
-        pharmacy_options.append(
-            SupplementSuggestion(
-                name="Cholecalciferol (Vitamin D3) Pharmacy Formulation",
-                source="PHARMACY_OTC",
-                rationale="Low Vitamin D3 detected on lab panel.",
-                dosage_or_note="Ask physician for weekly vs daily IU dosing based on serum 25(OH)D.",
-                safety_status="CAUTION",
-                safety_note="Avoid mega-dosing without physician supervision.",
-            )
+    for pp, score in pharm_hits:
+        src_type = "PHARMACY_RX" if pp.prescription_required else "PHARMACY_OTC"
+        safety_status = "CAUTION" if pp.prescription_required or triage_level == "URGENT_DOCTOR_REQUIRED" else "SAFE"
+        safety_note = (
+            f"Prescription / Doctor oversight required. {pp.warnings or ''}"
+            if pp.prescription_required
+            else (pp.warnings or "Verify dosing with pharmacist or physician.")
         )
-    if "vitamin b12" in marker_names_abnormal:
         pharmacy_options.append(
             SupplementSuggestion(
-                name="Methylcobalamin (Vitamin B12) Sublingual / Oral",
-                source="PHARMACY_OTC",
-                rationale="Low Vitamin B12 detected on lab panel.",
-                dosage_or_note="Confirm dosage with physician; check intrinsic factor if persistent.",
-                safety_status="SAFE",
-                safety_note="Water-soluble B-vitamin; confirm with clinician.",
-            )
-        )
-    if "hemoglobin" in marker_names_abnormal:
-        pharmacy_options.append(
-            SupplementSuggestion(
-                name="Gentle Ferrous Bisglycinate + Vitamin C (Pharmacy Iron)",
-                source="PHARMACY_OTC",
-                rationale="Low Hemoglobin detected — evaluate for iron-deficiency anemia.",
-                dosage_or_note="Do NOT start iron before physician determines anemia cause.",
-                safety_status="CAUTION",
-                safety_note="Requires physician workup to rule out GI/hematologic causes.",
-            )
-        )
-    if "hba1c" in marker_names_abnormal or "glucose" in marker_names_abnormal:
-        pharmacy_options.append(
-            SupplementSuggestion(
-                name="Soluble Dietary Fiber (Psyllium Husk) + Glycemic Counseling",
-                source="PHARMACY_OTC",
-                rationale="Elevated glycemic marker (HbA1c / Glucose).",
-                dosage_or_note="Separate from oral medications by 2 hours; verify with doctor.",
-                safety_status="CAUTION",
-                safety_note="Monitor blood sugar if taking antidiabetic medications.",
-            )
-        )
-    if not pharmacy_options and triage_level != "ROUTINE_WELLNESS":
-        pharmacy_options.append(
-            SupplementSuggestion(
-                name="Clinician-Guided Targeted Micronutrient / Electrolyte Support",
-                source="PHARMACY_OTC",
-                rationale="Supportive pharmacy options depend on confirmatory physician diagnosis.",
-                dosage_or_note="Bring full report to your doctor before purchasing OTC supplements.",
-                safety_status="CAUTION",
-                safety_note="Required physician verification for abnormal screening findings.",
+                name=pp.name,
+                source=src_type,
+                prescription_required=bool(pp.prescription_required),
+                active_ingredients=pp.active_ingredients,
+                why_to_use=pp.why_to_use or pp.description,
+                rationale=f"{pp.drug_class or 'Pharmacy Option'} ({round(score * 100)}% relevance)",
+                dosage_or_note=pp.typical_regimen or "Verify dosing with pharmacist or physician",
+                safety_status=safety_status,
+                safety_note=safety_note.strip(),
             )
         )
 
-    return home_remedies[:8], company_supplements, pharmacy_options
+    exercises, regimen = build_exercises_and_regimen(
+        tags=recommended_tags,
+        triage_level=triage_level,
+        profile=profile,
+        company_names=[c.name for c in company_supplements if c.safety_status != "CONTRAINDICATED"],
+        pharmacy_names=[p.name for p in pharmacy_options],
+    )
+
+    return home_remedies[:8], company_supplements, pharmacy_options, exercises, regimen
 
 
 def extract_biomarkers_from_file(file_bytes: bytes, mime_type: str) -> Tuple[List[BiomarkerItem], str, Optional[str]]:
@@ -294,7 +275,6 @@ def extract_biomarkers_from_file(file_bytes: bytes, mime_type: str) -> Tuple[Lis
     Uses Gemini multimodal Vision OCR to extract numeric biomarkers, qualitative
     pathology/oncology/radiology findings, and an ethical non-diagnostic summary
     in a single low-latency Vision call.
-    Returns (biomarkers, raw_notes, vision_interpretation).
     """
     prompt = (
         "You are a clinical OCR parser. Inspect this medical lab, blood panel, pathology, or oncology screening report.\n"
@@ -353,7 +333,7 @@ def generate_lab_interpretation(
         f"Flagged Abnormalities: {', '.join(risk_flags) if risk_flags else 'None'}\n"
         f"Doctor Escalation Guidance: {doctor_recommendation}\n\n"
         "Provide a clear, ethical, non-diagnostic clinical summary (3-5 concise bullets): "
-        "explain what the flagged markers mean, state clearly whether a doctor/oncologist visit is required, "
+        "explain what the flagged markers mean, state clearly whether it can be managed at home or requires a doctor visit, "
         "and distinguish supportive nutrition from medical treatment."
     )
     system_prompt = (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { CalendarCheck, Printer, Sparkles, CheckCircle2, ShieldAlert, Loader2 } from "lucide-react";
+import { CalendarCheck, Printer, Sparkles, CheckCircle2, ShieldAlert, Loader2, Pill, Dumbbell } from "lucide-react";
 import api from "@/lib/api";
 import { CarePlan, FoodGuidanceItem, Product } from "@/types/clinical";
 
@@ -170,7 +170,7 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0D7A5F]">Daily Formulation Schedule</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0D7A5F]">Company Formulations Schedule</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {plan.regimen.map((item, idx) => (
                   <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -195,6 +195,53 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
                 ))}
               </div>
             </div>
+
+            {plan.pharmacy_regimen && plan.pharmacy_regimen.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F2942] flex items-center gap-1.5">
+                  <Pill className="w-3.5 h-3.5 text-blue-700" /> Pharmacy Medicines &amp; OTC Support
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {plan.pharmacy_regimen.map((item, idx) => (
+                    <div key={idx} className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-blue-900">{item.category}</span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                            item.prescription_required ? "bg-red-100 text-red-900" : "bg-blue-100 text-blue-900"
+                          }`}
+                        >
+                          {item.prescription_required ? "Rx Required" : "Pharmacy OTC"}
+                        </span>
+                      </div>
+                      <div className="font-bold text-sm text-slate-900">{item.product_name}</div>
+                      <div className="text-xs text-slate-700">{item.dosage}</div>
+                      {item.safety_note && <div className="text-[11px] text-slate-600">{item.safety_note}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {plan.recommended_exercises && plan.recommended_exercises.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                  <Dumbbell className="w-3.5 h-3.5" /> Recommended Exercise Plan
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {plan.recommended_exercises.map((ex, idx) => (
+                    <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+                      <div className="font-bold text-slate-900">{ex.name}</div>
+                      <div className="text-[#0D7A5F] font-semibold">
+                        {ex.duration} • {ex.frequency} • {ex.intensity}
+                      </div>
+                      <div className="text-slate-700">{ex.why_it_helps}</div>
+                      {ex.precaution && <div className="text-[11px] text-amber-800">{ex.precaution}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 text-xs">
               <div className="space-y-1.5">

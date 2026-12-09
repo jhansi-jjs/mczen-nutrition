@@ -17,8 +17,9 @@ from schemas import (
     SafetyAlert,
 )
 from services.audit_service import log_audit
+from services.exercise_service import EXERCISE_PLAYBOOK
 from services.safety_service import screen_products_for_patient
-from services.vector_service import search_food_guidance, search_products
+from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
 
 router = APIRouter(prefix="/rag", tags=["AI Knowledge Base"])
 
@@ -181,13 +182,14 @@ def ask_mczen_ai(
             detail="Assistant temporarily unavailable. Please try again in a moment.",
         )
 
-    # 2. Vector similarity search with real cosine scores
+    # 2. Vector similarity search across Company Products, Pharmacy Medicines/Supplements & Food Guidance
     product_hits = search_products(db, query_embedding, limit=3)
+    pharmacy_hits = search_pharmacy_products(db, query_embedding, limit=2)
     food_hits = search_food_guidance(db, query_embedding, limit=2)
 
-    if not product_hits and not food_hits:
+    if not product_hits and not pharmacy_hits and not food_hits:
         return RAGQueryResponse(
-            answer="I'm sorry, I could not find any Ayurvedic products or dietary guidelines in the knowledge base related to your query.",
+            answer="I'm sorry, I could not find any Ayurvedic products, pharmacy references, or dietary guidelines in the knowledge base related to your query.",
             sources=[],
             safety_alerts=[],
             session_id=session.id,
@@ -195,7 +197,7 @@ def ask_mczen_ai(
 
     # 3. Screen retrieved products against patient safety profile
     matched_products = [p for p, _ in product_hits]
-    safety_alerts = screen_products_for_patient(matched_products, target_profile)
+    safety_alerts = screen_products_for_patient(matched_products, target_profile, oncology_context=request.query)
 
     # 4. Build grounded contexts & ranked sources
     contexts = []
@@ -204,9 +206,10 @@ def ask_mczen_ai(
     for product, score in product_hits:
         contexts.append(
             {
-                "type": "Product / Formulation",
+                "type": "Company Product / Formulation",
                 "name": product.name,
                 "category": product.category,
+                "description": f"{product.description or ''} Why to use: {product.why_to_use or ''}",
                 "ingredients": product.ingredients,
                 "benefits": product.benefits,
                 "dosage": product.dosage or product.usage,
@@ -223,24 +226,51 @@ def ask_mczen_ai(
             )
         )
 
-    for food, score in food_hits:
+    for pharm, score in pharmacy_hits:
+        rx_label = "PRESCRIPTION REQUIRED (Doctor Consult Mandatory)" if pharm.prescription_required else "OTC Pharmacy Option"
         contexts.append(
             {
-                "type": "Nutritional & Food Guidance",
-                "name": f"Dietary Guidance ({food.health_tag.replace('_', ' ').title()})",
+                "type": f"Pharmacy Medicine / Supplement ({rx_label})",
+                "name": f"{pharm.name} ({pharm.generic_name or ''})",
+                "category": pharm.drug_class or pharm.category,
+                "description": f"{pharm.description or ''} Why to use: {pharm.why_to_use or ''}",
+                "ingredients": pharm.active_ingredients,
+                "benefits": pharm.why_to_use,
+                "dosage": pharm.typical_regimen,
+                "side_effects": pharm.warnings,
+            }
+        )
+        sources.append(
+            RAGProductSource(
+                id=pharm.id,
+                name=f"Pharmacy: {pharm.name}",
+                source_type="pharmacy",
+                category="Rx Required" if pharm.prescription_required else "Pharmacy OTC",
+                relevance_score=score,
+            )
+        )
+
+    for food, score in food_hits:
+        ex_rec = EXERCISE_PLAYBOOK.get(food.health_tag)
+        ex_text = f"{ex_rec.name} ({ex_rec.duration}, {ex_rec.frequency}) — {ex_rec.why_it_helps}" if ex_rec else "Moderate daily walking"
+        contexts.append(
+            {
+                "type": "Nutritional, Home Remedy & Exercise Guidance",
+                "name": f"Home & Diet Protocol ({food.health_tag.replace('_', ' ').title()})",
                 "category": food.health_tag,
+                "description": f"Recommended Exercise: {ex_text}",
                 "ingredients": f"Foods to favor: {food.foods_to_favor}",
                 "benefits": f"Foods to limit: {food.foods_to_limit}",
                 "dosage": f"Related catalog items: {food.related_products}",
-                "side_effects": "General wellness nutrition info.",
+                "side_effects": "General wellness nutrition & exercise guidance.",
             }
         )
         sources.append(
             RAGProductSource(
                 id=food.id,
-                name=f"Diet: {food.health_tag.replace('_', ' ').title()}",
+                name=f"Diet & Exercise: {food.health_tag.replace('_', ' ').title()}",
                 source_type="food_guidance",
-                category="Dietary Guidance",
+                category="Home & Exercise",
                 relevance_score=score,
             )
         )

@@ -2,11 +2,12 @@ from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from core.ai import get_embedding
-from models import FoodGuidance, PatientProfile, Product
+from models import FoodGuidance, PatientProfile, PharmacyProduct, Product
 from schemas import RegimenItem
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
+from services.exercise_service import build_exercises_and_regimen
 from services.safety_service import evaluate_product_safety
-from services.vector_service import search_food_guidance, search_products
+from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
 
 
 def build_care_plan(
@@ -15,15 +16,15 @@ def build_care_plan(
     profile: Optional[PatientProfile],
 ) -> Dict[str, object]:
     """
-    Constructs a personalized 30-day clinical nutrition & McZEN formulation plan
-    dynamically from Product & FoodGuidance vector search + tag matching,
-    screened against patient safety & assessed Dosha (if available).
+    Constructs a personalized 30-day clinical nutrition, company & pharmacy regimen,
+    and exercise plan dynamically from Product, PharmacyProduct, and FoodGuidance DBs.
     """
     normalized_goals = [g.strip().lower().replace(" ", "_") for g in health_goals if g.strip()]
     goals_query = " ".join(g.replace("_", " ") for g in normalized_goals) or "general wellness"
     q_vec = get_embedding(goals_query, allow_offline_fallback=True)
 
     all_products = db.query(Product).all()
+    all_pharmacy = db.query(PharmacyProduct).all()
     all_food = db.query(FoodGuidance).all()
 
     matched_products: List[Product] = []
@@ -32,7 +33,6 @@ def build_care_plan(
         if any(g in tags_blob or g.replace("_", " ") in tags_blob for g in normalized_goals):
             matched_products.append(p)
 
-    # Dynamic semantic vector fallback rather than static slice
     if not matched_products:
         matched_products = [p for p, _ in search_products(db, q_vec, limit=3)]
 
@@ -50,10 +50,37 @@ def build_care_plan(
             RegimenItem(
                 time_of_day=slot,
                 product_name=prod.name,
+                source="COMPANY_CATALOG",
+                prescription_required=False,
                 category=prod.category,
                 dosage=dosage_text,
                 safety_status=safety.severity,
                 safety_note=safety.reason,
+            )
+        )
+
+    # Match Pharmacy Medicines / OTC Supplements dynamically
+    matched_pharmacy: List[PharmacyProduct] = []
+    for pp in all_pharmacy:
+        tags_blob = f"{pp.health_tags or ''} {pp.category or ''} {pp.why_to_use or ''}".lower()
+        if any(g in tags_blob or g.replace("_", " ") in tags_blob for g in normalized_goals):
+            matched_pharmacy.append(pp)
+
+    if not matched_pharmacy:
+        matched_pharmacy = [pp for pp, _ in search_pharmacy_products(db, q_vec, limit=3)]
+
+    pharmacy_regimen: List[RegimenItem] = []
+    for pp in matched_pharmacy[:3]:
+        pharmacy_regimen.append(
+            RegimenItem(
+                time_of_day="As Scheduled / With Meals",
+                product_name=pp.name,
+                source="PHARMACY_RX" if pp.prescription_required else "PHARMACY_OTC",
+                prescription_required=bool(pp.prescription_required),
+                category=pp.drug_class or pp.category,
+                dosage=pp.typical_regimen or "Verify dosing with pharmacist or physician",
+                safety_status="CAUTION" if pp.prescription_required else "SAFE",
+                safety_note=pp.warnings,
             )
         )
 
@@ -73,7 +100,6 @@ def build_care_plan(
         if fg.foods_to_limit:
             foods_limit.extend([x.strip() for x in fg.foods_to_limit.split(";") if x.strip()])
 
-    # Only include Dosha diet principles if the patient actually has a completed Dosha assessment
     if profile and profile.dosha and profile.vata_percentage is not None:
         primary_dosha = profile.dosha.split("-")[0]
         dosha_guide = DOSHA_GENERAL_GUIDANCE.get(primary_dosha)
@@ -84,8 +110,16 @@ def build_care_plan(
     favor_unique = list(dict.fromkeys(foods_favor))[:8]
     limit_unique = list(dict.fromkeys(foods_limit))[:6]
 
+    exercises, _ = build_exercises_and_regimen(
+        tags=normalized_goals,
+        triage_level="ROUTINE_WELLNESS",
+        profile=profile,
+        company_names=[r.product_name for r in regimen],
+        pharmacy_names=[r.product_name for r in pharmacy_regimen],
+    )
+
     lifestyle_parts = [
-        "Review any CAUTION or CONTRAINDICATED flags with your licensed clinician before starting supplements.",
+        "Review any CAUTION, CONTRAINDICATED, or Prescription (Rx) flags with your licensed physician before starting.",
     ]
     if profile and profile.dosha and profile.vata_percentage is not None:
         lifestyle_parts.insert(0, f"Constitutionally aligned for assessed {profile.dosha} Dosha balance.")
@@ -93,6 +127,8 @@ def build_care_plan(
     return {
         "goal_tags": normalized_goals,
         "regimen": [r.model_dump() for r in regimen],
+        "pharmacy_regimen": [r.model_dump() for r in pharmacy_regimen],
         "dietary_plan": {"foods_to_favor": favor_unique, "foods_to_limit": limit_unique},
+        "recommended_exercises": [e.model_dump() for e in exercises],
         "lifestyle_notes": " ".join(lifestyle_parts),
     }
