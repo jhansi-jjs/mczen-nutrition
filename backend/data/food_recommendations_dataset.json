@@ -1,0 +1,62 @@
+{
+  "dataset_info": {
+    "purpose": "General nutrition/Ayurvedic dietary guidance tagged by health goal",
+    "disclaimer_to_show_users": "Food suggestions are general wellness information, not a personalized diet plan or medical advice. Consult a healthcare provider or nutritionist for individual guidance."
+  },
+  "food_guidance": [
+    {
+      "health_tag": "stress",
+      "foods_to_favor": ["Chamomile and ashwagandha teas", "Magnesium-rich foods (leafy greens, pumpkin seeds, almonds)", "Warm cooked meals over raw/cold food", "Oats and whole grains for steady blood sugar", "Fatty fish or flaxseed for omega-3s"],
+      "foods_to_limit": ["Excess caffeine", "Refined sugar", "Highly processed snack foods"],
+      "related_products": ["Aura Stress Free Coffee", "Hale.O"]
+    },
+    {
+      "health_tag": "gut_health",
+      "foods_to_favor": ["Fermented foods (yogurt, kefir, idli/dosa batter, kimchi)", "High-fiber vegetables and fruits", "Cooked, warm, well-spiced meals (ginger, cumin, fennel) to support digestion", "Prebiotic foods: banana, garlic, onion, oats"],
+      "foods_to_limit": ["Excess raw/cold food if digestion is weak", "Highly processed and fried food", "Carbonated drinks"],
+      "related_products": ["Abdo Health", "Lean Pro", "Hale.O"]
+    },
+    {
+      "health_tag": "weight_management",
+      "foods_to_favor": ["High-protein meals (legumes, paneer, eggs, fish)", "High-fiber vegetables to support satiety", "Green tea", "Smaller, more frequent meals over large infrequent ones"],
+      "foods_to_limit": ["Refined carbohydrates and sugar", "Fried and deep-fried foods", "Sugary beverages"],
+      "related_products": ["Lean Pro", "Weizap"]
+    },
+    {
+      "health_tag": "hormonal_balance",
+      "foods_to_favor": ["Flaxseeds (lignans support hormone metabolism)", "Cruciferous vegetables (broccoli, cauliflower, cabbage)", "Healthy fats (avocado, nuts, seeds, olive oil)", "Foods rich in B vitamins (whole grains, leafy greens)"],
+      "foods_to_limit": ["Excess sugar and refined carbs (relevant especially for PCOS insulin sensitivity)", "Excess dairy if sensitivity noted", "Processed/packaged foods"],
+      "related_products": ["Cysteb", "Lass Health", "Hale.O"]
+    },
+    {
+      "health_tag": "menopause",
+      "foods_to_favor": ["Calcium-rich foods (dairy, sesame seeds, leafy greens)", "Soy-based foods (tofu, soy milk) for phytoestrogens", "Vitamin D sources (sunlight, fortified foods, mushrooms)", "Cooling foods if hot flashes are frequent (cucumber, coconut water, mint)"],
+      "foods_to_limit": ["Spicy and very hot foods if hot flashes are a concern", "Excess caffeine and alcohol", "High-sodium foods (bone health)"],
+      "related_products": ["Lass Health", "Hale.O"]
+    },
+    {
+      "health_tag": "immunity",
+      "foods_to_favor": ["Citrus fruits and other Vitamin C sources", "Turmeric and ginger in cooking", "Nuts and seeds for zinc and selenium", "Seasonal, fresh, minimally processed produce"],
+      "foods_to_limit": ["Excess sugar (can suppress immune response)", "Highly processed foods"],
+      "related_products": ["Hale.O", "Abdo Health"]
+    },
+    {
+      "health_tag": "energy",
+      "foods_to_favor": ["Complex carbohydrates (whole grains, sweet potato)", "Iron-rich foods (leafy greens, legumes, dates)", "Balanced meals with protein + fiber to avoid energy crashes", "Adequate hydration"],
+      "foods_to_limit": ["Sugary snacks that cause energy spikes and crashes", "Excess caffeine late in the day"],
+      "related_products": ["Aura Stress Free Coffee", "VitaIn Plus", "Hale.O", "Weizap"]
+    },
+    {
+      "health_tag": "sleep_support",
+      "foods_to_favor": ["Warm milk or herbal teas (chamomile) before bed", "Magnesium-rich foods (nuts, seeds, leafy greens)", "Foods with natural tryptophan (bananas, oats)"],
+      "foods_to_limit": ["Caffeine in the afternoon/evening", "Heavy or spicy meals close to bedtime", "Alcohol close to bedtime"],
+      "related_products": ["Aura Stress Free Coffee", "Hale.O"]
+    },
+    {
+      "health_tag": "bone_health",
+      "foods_to_favor": ["Calcium-rich foods (dairy, ragi/finger millet, sesame seeds)", "Vitamin D sources", "Leafy greens for Vitamin K"],
+      "foods_to_limit": ["Excess caffeine and sodium, which can affect calcium retention"],
+      "related_products": ["Lass Health", "Hale.O"]
+    }
+  ]
+}

@@ -1,0 +1,308 @@
+{
+  "dataset_info": {
+    "source": "User-provided Healtheek Global / McZEN product catalog PDF",
+    "extracted_date": "2026-08-24",
+    "extraction_method": "OCR from scanned product cards"
+  },
+  "products": [
+    {
+      "name": "Aura Stress Free Coffee",
+      "brand_line": "McZEN / VitaIn",
+      "manufacturer": "VitaIn",
+      "category": "Stress relief / nootropic functional beverage",
+      "form": "Instant coffee sachets",
+      "pack_size": "5g x 20 sachets",
+      "ingredients": [
+        {"name": "Ashwagandha Extract (5% Withanolides)", "amount": "300 mg"},
+        {"name": "L-Theanine", "amount": "200 mg"},
+        {"name": "Brahmi Extract", "amount": "250 mg"},
+        {"name": "Chamomile Extract", "amount": "150 mg"},
+        {"name": "Rhodiola Rosea Extract", "amount": "100 mg"},
+        {"name": "Instant Coffee Powder", "amount": "3 g"},
+        {"name": "L-Tyrosine", "amount": "50 mg"},
+        {"name": "Cinnamon Bark Extract", "amount": "50 mg"},
+        {"name": "Magnesium Glycinate", "amount": "100 mg"},
+        {"name": "Vitamin B6", "amount": "5 mg"}
+      ],
+      "benefits": [
+        "Stress & Anxiety Support",
+        "Calm & Focused Energy (jitter-free, no caffeine crash)",
+        "Mood & Emotional Balance",
+        "Brain Performance & Productivity",
+        "Relaxation & Better Sleep Cycle Support",
+        "Nervous System & Muscle Relaxation"
+      ],
+      "usage": "1 sachet daily with a glass of water, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Not a substitute for a varied diet",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use",
+        "Keep out of reach of children",
+        "Store in a cool, dry, dark place"
+      ],
+      "health_tags": ["stress", "anxiety", "focus", "sleep_support", "energy", "mood"]
+    },
+    {
+      "name": "VitaIn Plus",
+      "brand_line": "McZEN / VitaIn",
+      "manufacturer": "VitaIn",
+      "category": "General multivitamin / multimineral nutraceutical",
+      "form": "Tablets",
+      "pack_size": "3x10 tablets",
+      "ingredients": [],
+      "benefits": [
+        "Multivitamin & Multimineral - fills nutritional gaps, supports overall well-being",
+        "Antioxidant Support - protects cells from oxidative stress & free radicals",
+        "Amino Acids - supports muscle recovery, growth & daily function",
+        "Phytonutrients - plant-based goodness for immunity & cellular health"
+      ],
+      "usage": "1 tablet daily after meals, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Not a substitute for a varied diet",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use"
+      ],
+      "health_tags": ["general_nutrition", "energy", "immunity", "muscle_recovery"]
+    },
+    {
+      "name": "Abdo Health",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "Prebiotic & probiotic gut health supplement",
+      "form": "Sachets",
+      "pack_size": "10g x 15 sachets",
+      "ingredients": [
+        {"name": "Oats fiber", "amount": "2 g"},
+        {"name": "Aloevera extract", "amount": "200 mg"},
+        {"name": "Dandelion extract", "amount": "100 mg"},
+        {"name": "Psyllium husk", "amount": "300 mg"},
+        {"name": "Chlorophyll", "amount": "100 mg"},
+        {"name": "Triphala extract", "amount": "300 mg"},
+        {"name": "Inulin", "amount": "400 mg"},
+        {"name": "Curcumin extract", "amount": "200 mg"},
+        {"name": "Tartcherry extract", "amount": "200 mg"},
+        {"name": "Green apple Extract", "amount": "50 mg"},
+        {"name": "Silymarin extract", "amount": "140 mg"},
+        {"name": "Piperine", "amount": "5 mg"},
+        {"name": "Vitamin-C", "amount": "60 mg"},
+        {"name": "Vitamin-B12", "amount": "2.4 mcg"},
+        {"name": "Lactobacillus Acidophilus", "amount": "3.34 Billion CFU"},
+        {"name": "Bifidobacterium lactis", "amount": "3.34 Billion CFU"},
+        {"name": "Streptococcus Thermophilus", "amount": "3.34 Billion CFU"},
+        {"name": "Lactobacillus rhamnosus", "amount": "3.34 Billion CFU"},
+        {"name": "Lactobacillus casei", "amount": "3.34 Billion CFU"},
+        {"name": "Bifidobacterium Bifidum", "amount": "3.34 Billion CFU"}
+      ],
+      "benefits": [
+        "Improves Digestion - reduces bloating, gas, indigestion",
+        "Promotes Gut Balance - restores natural balance of good bacteria",
+        "Boosts Immunity via gut health",
+        "Alleviates Common Digestive Issues (constipation, diarrhea, IBS)",
+        "Enhances Nutrient Absorption",
+        "Increases Energy Levels",
+        "Supports Mental Well-being via gut-brain link"
+      ],
+      "usage": "1 sachet daily with a glass of water, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Contains artificial/natural sweetener and flavouring substances",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use"
+      ],
+      "health_tags": ["gut_health", "digestion", "ibs", "bloating", "immunity", "probiotic"]
+    },
+    {
+      "name": "Lean Pro",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "Weight management nutraceutical",
+      "form": "Sachets",
+      "pack_size": "30g x 15 sachets",
+      "ingredients": [
+        {"name": "Pea protein isolate", "amount": "9 g"},
+        {"name": "Rice protein isolate", "amount": "6 mg"},
+        {"name": "Tapioca Extract", "amount": "250 mg"},
+        {"name": "Flax seed Extract", "amount": "200 mg"},
+        {"name": "Chia seed Extract", "amount": "150 mg"},
+        {"name": "Cracked wall chlorella Extract", "amount": "150 mg"},
+        {"name": "Amaranth Extract", "amount": "200 mg"},
+        {"name": "Quinoa Extract", "amount": "100 mg"},
+        {"name": "Millet Extract", "amount": "150 mg"},
+        {"name": "Buckwheat Extract", "amount": "100 mg"},
+        {"name": "Garbanzo bean Extract", "amount": "100 mg"},
+        {"name": "Lentil Extract", "amount": "100 mg"},
+        {"name": "Adzuki bean Extract", "amount": "100 mg"},
+        {"name": "Sunflower seed Extract", "amount": "100 mg"},
+        {"name": "Pumpkin seed Extract", "amount": "125 mg"},
+        {"name": "Sesame seed Extract", "amount": "125 mg"},
+        {"name": "Cinnamon Extract", "amount": "150 mg"},
+        {"name": "Baobab fruit Extract", "amount": "150 mg"},
+        {"name": "Daikon Radish Extract", "amount": "75 mg"},
+        {"name": "Raw cacao Extract", "amount": "75 mg"},
+        {"name": "Green coffee bean Extract", "amount": "50 mg"},
+        {"name": "Ashwagandha Extract", "amount": "50 mg"},
+        {"name": "Grape seed Extract", "amount": "50 mg"},
+        {"name": "Lactobacillus gasseri", "amount": "2 Billion CFU"},
+        {"name": "Bifidobacterium breve", "amount": "2 Billion CFU"},
+        {"name": "Akkermansia muciniphila", "amount": "2 Billion CFU"},
+        {"name": "Lactobacillus rhamnosus", "amount": "2 Billion CFU"},
+        {"name": "Bifidobacterium lactis", "amount": "2 Billion CFU"}
+      ],
+      "benefits": [
+        "Accelerates Fat Burn",
+        "Suppresses Appetite",
+        "Boosts Energy Levels",
+        "Supports Healthy Digestion",
+        "Balances Blood Sugar Levels",
+        "Promotes Lean Muscle Retention",
+        "Natural Detoxification",
+        "Enhances Mood and Focus"
+      ],
+      "usage": "1 sachet daily with water/milk/juice, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Not a substitute for a varied diet",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use"
+      ],
+      "health_tags": ["weight_management", "appetite_control", "metabolism", "gut_health", "energy"]
+    },
+    {
+      "name": "Cysteb",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "PCOD/PCOS hormonal support",
+      "form": "Tablets",
+      "pack_size": "3x10 tablets",
+      "ingredients": [
+        {"name": "Myo-Inositol", "amount": "550 mg"},
+        {"name": "N-Acetyl L-Cysteine (NAC)", "amount": "15 mg"},
+        {"name": "Vitamin D3", "amount": "7 mcg"},
+        {"name": "Grape seed extract", "amount": "20 mg"}
+      ],
+      "benefits": [
+        "Regulates Hormonal Imbalance - improves insulin sensitivity, balances estrogen/androgen levels",
+        "Enhances Antioxidant & Detox Support via NAC/glutathione",
+        "Supports Reproductive Health - antioxidant protection for ovarian function",
+        "Boosts Vitamin D Levels - supports hormonal regulation and insulin balance",
+        "Promotes Healthy Metabolism"
+      ],
+      "usage": "1 tablet daily, or as advised by healthcare professional",
+      "warnings": [
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use",
+        "Not intended for individuals under 12 years",
+        "Consult a healthcare provider before use if pregnant, attempting to become pregnant, nursing, taking medications, or have any healthcare concerns"
+      ],
+      "health_tags": ["pcos", "pcod", "hormonal_balance", "fertility_support", "insulin_sensitivity"]
+    },
+    {
+      "name": "Hale.O",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "General health & wellness formula",
+      "form": "Sachets",
+      "pack_size": "15g x 15 sachets",
+      "ingredients": [
+        {"name": "Coenzyme-Q10", "amount": "50 mg"},
+        {"name": "Omega-3 Fatty acids (EPA & DHA)", "amount": "300 mg"},
+        {"name": "Vitamin-C", "amount": "80 mg"},
+        {"name": "Vitamin-D3", "amount": "600 IU"},
+        {"name": "Calcium", "amount": "250 mg"},
+        {"name": "Magnesium", "amount": "100 mg"},
+        {"name": "Zinc", "amount": "8 mg"},
+        {"name": "Aloevera", "amount": "150 mg"},
+        {"name": "Triphala", "amount": "300 mg"},
+        {"name": "Ashwagandha", "amount": "150 mg"},
+        {"name": "Curcumin", "amount": "250 mg"},
+        {"name": "Ginseng", "amount": "100 mg"},
+        {"name": "Tulasi", "amount": "100 mg"},
+        {"name": "Brahmi", "amount": "150 mg"},
+        {"name": "Inulin (Prebiotic)", "amount": "300 mg"}
+      ],
+      "benefits": [
+        "Boosts Immunity",
+        "Enhances Energy Levels",
+        "Supports Mental Clarity and Focus",
+        "Promotes Digestive Health",
+        "Strengthens Bones and Joints",
+        "Improves Skin, Hair, and Nail Health",
+        "Natural Detoxification (liver support)",
+        "Balances Hormones",
+        "Supports Heart Health",
+        "Enhances Sleep Quality"
+      ],
+      "usage": "1 sachet daily with water/milk/juice, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Not a substitute for a varied diet",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use"
+      ],
+      "health_tags": ["general_wellness", "immunity", "energy", "focus", "digestion", "bone_health", "skin_hair", "detox", "hormonal_balance", "heart_health", "sleep"]
+    },
+    {
+      "name": "Lass Health",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "Menopause & perimenopause support",
+      "form": "Tablets",
+      "pack_size": "3x10 tablets",
+      "ingredients": [
+        {"name": "Soya Isoflavones (40%)", "amount": "100 mg"},
+        {"name": "Calcium Carbonate", "amount": "600 mg (eq. to 240 mg elemental calcium)"},
+        {"name": "Vitamin D3", "amount": "10 mcg"},
+        {"name": "Magnesium Hydroxide", "amount": "50 mg (eq. to elemental magnesium)"},
+        {"name": "Soya Protein Isolate", "amount": "15 mg"}
+      ],
+      "benefits": [
+        "Hormonal Balance & Menopause Relief - reduces hot flashes, night sweats, mood swings",
+        "Stronger Bones, Better Posture - calcium & D3 support bone density",
+        "Muscle & Nerve Function Support via magnesium",
+        "Plant-Based Protein for Energy and muscle tone",
+        "Overall Wellness During Transition - calm, focus, emotional balance"
+      ],
+      "usage": "1 tablet daily, or as advised by healthcare professional",
+      "warnings": [
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use",
+        "Not intended for individuals under 12 years",
+        "Consult a healthcare provider before use if pregnant, attempting to become pregnant, nursing, taking medications, or have any healthcare concerns"
+      ],
+      "health_tags": ["menopause", "perimenopause", "hormonal_balance", "bone_health", "hot_flashes"]
+    },
+    {
+      "name": "Weizap",
+      "brand_line": "Healtheek Global",
+      "manufacturer": "Healtheek Global",
+      "category": "Weight loss tablet",
+      "form": "Tablets (bottle)",
+      "pack_size": "60 tablets",
+      "ingredients": [
+        {"name": "Green coffee bean Extract", "amount": "200 mg"},
+        {"name": "Conjugated Linoleic Acid (CLA)", "amount": "100 mg"},
+        {"name": "Green tea Extract", "amount": "150 mg"},
+        {"name": "Triphala Extract", "amount": "100 mg"},
+        {"name": "Garcinia Cambogia Extract", "amount": "200 mg"},
+        {"name": "Caralluma fimbriata Extract", "amount": "200 mg"},
+        {"name": "Guggul Extract", "amount": "100 mg"},
+        {"name": "Piperine", "amount": "10 mg"}
+      ],
+      "benefits": [
+        "Boosts Fat Burning via thermogenesis",
+        "Suppresses Appetite & Reduces Cravings",
+        "Speeds Up Metabolism",
+        "Increases Energy & Stamina",
+        "Promotes Healthy Digestion & Detoxification",
+        "Balances Blood Sugar Levels",
+        "Supports Lean Muscle Maintenance",
+        "Reduces Water Retention"
+      ],
+      "usage": "1-2 tablets daily with food, or as directed by a healthcare practitioner",
+      "warnings": [
+        "Not a substitute for a varied diet",
+        "Not intended to treat, diagnose, cure or prevent any disease",
+        "Not for medicinal use",
+        "Consult healthcare professional if pregnant, lactating, or taking any medication"
+      ],
+      "health_tags": ["weight_loss", "appetite_control", "metabolism", "energy", "fat_burning"]
+    }
+  ]
+}

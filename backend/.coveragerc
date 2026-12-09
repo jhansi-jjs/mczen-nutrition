@@ -1,0 +1,9 @@
+[run]
+source = .
+omit =
+    venv/*
+    tests/*
+    alembic/*
+    scratch_*.py
+    test_auth.py
+    verify_db.py

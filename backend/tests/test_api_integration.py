@@ -1,0 +1,157 @@
+from unittest.mock import patch
+from tests.conftest import register_and_login
+
+
+def test_health_and_system_status(client):
+    res_health = client.get("/health")
+    assert res_health.status_code == 200
+    assert res_health.json()["db_connected"] is True
+
+    res_status = client.get("/system/status")
+    assert res_status.status_code == 200
+    assert "active_model" in res_status.json()
+
+
+def test_zero_pricing_policy_across_catalog_endpoints(client):
+    res_prod = client.get("/products")
+    assert res_prod.status_code == 200
+    products = res_prod.json()
+    assert len(products) == 8
+    forbidden = {"mrp", "dp", "ip", "price", "retail_price"}
+    for p in products:
+        assert forbidden.isdisjoint(set(p.keys()))
+
+    res_food = client.get("/food-guidance")
+    assert res_food.status_code == 200
+    foods = res_food.json()
+    assert len(foods) == 9
+    for f in foods:
+        assert "embedding" not in f
+
+
+def test_patient_registration_has_null_dosha_and_scoping(client):
+    p1_headers = register_and_login(client, "patient_a@test.com", "StrongPass123!", "PATIENT")
+    p2_headers = register_and_login(client, "patient_b@test.com", "StrongPass123!", "PATIENT")
+
+    me_1 = client.get("/auth/me", headers=p1_headers)
+    assert me_1.status_code == 200
+    prof_1 = me_1.json()["patient_profile"]
+    assert prof_1["vata_percentage"] is None
+    assert prof_1["pitta_percentage"] is None
+    assert prof_1["kapha_percentage"] is None
+
+    me_2 = client.get("/auth/me", headers=p2_headers)
+    prof_2_id = me_2.json()["patient_profile"]["id"]
+
+    # Patient A cannot read Patient B's history or lab reports
+    forbidden_hist = client.get(f"/assessments/history?patient_id={prof_2_id}", headers=p1_headers)
+    assert forbidden_hist.status_code == 403
+
+
+def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
+    p_headers = register_and_login(client, "patient_flow@test.com", "StrongPass123!", "PATIENT")
+    d_headers = register_and_login(client, "doctor_flow@test.com", "StrongPass123!", "DOCTOR")
+    a_headers = register_and_login(client, "admin_flow@test.com", "StrongPass123!", "ADMIN")
+
+    # 1. Submit real Dosha Assessment
+    q_res = client.get("/assessments/questions")
+    assert q_res.status_code == 200
+    questions = q_res.json()["questions"]
+    answers = [{"question_id": q["id"], "selected_dosha": "Pitta"} for q in questions]
+
+    assess_res = client.post(
+        "/assessments/dosha",
+        headers=p_headers,
+        json={
+            "age": 34,
+            "gender": "Female",
+            "height_cm": 162,
+            "weight_kg": 58,
+            "sleep_hours": 7,
+            "stress_rating": 6,
+            "diet_quality_rating": 7,
+            "caffeine_sensitive": True,
+            "answers": answers,
+        },
+    )
+    assert assess_res.status_code == 200
+    assess_data = assess_res.json()
+    assert assess_data["dominant_dosha"] == "Pitta"
+    assert assess_data["pitta_percentage"] == 100.0
+    assert assess_data["dosha_diet_guidance"] is not None
+
+    # 2. RAG Ask with mocked LLM router + real vector search + safety alerts
+    with patch("core.ai.generate_chat_completion", return_value=("Grounded answer recommending Abdo Health.", "gemini-3.6-flash", 42.5)):
+        rag_res = client.post(
+            "/rag/ask",
+            headers=p_headers,
+            json={"query": "What helps with gut health, bloating, and stress?"},
+        )
+    assert rag_res.status_code == 200
+    rag_json = rag_res.json()
+    assert rag_json["session_id"] is not None
+    assert len(rag_json["sources"]) > 0
+    assert all(0.0 <= s["relevance_score"] <= 1.0 for s in rag_json["sources"])
+
+    # Verify session persisted
+    sess_res = client.get("/rag/sessions", headers=p_headers)
+    assert sess_res.status_code == 200
+    assert len(sess_res.json()) >= 1
+
+    # Verify clean error message when all LLMs fail
+    with patch("core.ai.generate_chat_completion", side_effect=RuntimeError("Assistant temporarily unavailable. Please try again in a moment.")):
+        err_res = client.post("/rag/ask", headers=p_headers, json={"query": "Test error handling"})
+    assert err_res.status_code == 500
+    assert err_res.json()["detail"] == "Assistant temporarily unavailable. Please try again in a moment."
+
+    # 3. Manual Lab Panel analysis
+    lab_res = client.post(
+        "/labs/analyze-panel",
+        headers=p_headers,
+        json={
+            "report_title": "Annual Blood Panel",
+            "biomarkers": [{"name": "Vitamin D3", "value": "16", "unit": "ng/mL"}],
+        },
+    )
+    assert lab_res.status_code == 201
+    assert "bone_health" in lab_res.json()["recommended_tags"]
+
+    # 4. Care Plan Generation (Patient -> DRAFT; Patient cannot approve; Doctor approves)
+    cp_res = client.post(
+        "/care-plans/generate",
+        headers=p_headers,
+        json={"health_goals": ["stress", "gut_health"]},
+    )
+    assert cp_res.status_code == 201
+    plan_id = cp_res.json()["id"]
+    assert cp_res.json()["status"] == "DRAFT"
+
+    patient_approve = client.patch(f"/care-plans/{plan_id}/approve", headers=p_headers)
+    assert patient_approve.status_code == 403
+
+    doc_approve = client.patch(f"/care-plans/{plan_id}/approve", headers=d_headers)
+    assert doc_approve.status_code == 200
+    assert doc_approve.json()["status"] == "APPROVED"
+
+    # 5. Clinician Roster & SOAP Notes (Patient forbidden, Doctor allowed)
+    assert client.get("/clinical/patients", headers=p_headers).status_code == 403
+    roster = client.get("/clinical/patients", headers=d_headers)
+    assert roster.status_code == 200
+    patient_id = assess_data["patient_id"]
+
+    note_res = client.post(
+        f"/clinical/patients/{patient_id}/notes",
+        headers=d_headers,
+        json={"subjective": "Patient reports mild bloating", "plan": "Continue Abdo Health 1 sachet daily"},
+    )
+    assert note_res.status_code == 201
+
+    # 6. Admin Telemetry & Audit Logs (Doctor forbidden, Admin allowed)
+    assert client.get("/admin/metrics", headers=d_headers).status_code == 403
+    metrics_res = client.get("/admin/metrics", headers=a_headers)
+    assert metrics_res.status_code == 200
+    assert metrics_res.json()["counts"]["products"] == 8
+
+    audit_res = client.get("/admin/audit-logs", headers=a_headers)
+    assert audit_res.status_code == 200
+    assert len(audit_res.json()) > 0

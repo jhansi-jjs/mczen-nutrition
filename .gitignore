@@ -1,0 +1,14 @@
+backend/venv/
+**/__pycache__/
+*.pyc
+backend/.pytest_cache/
+backend/.coverage
+backend/*.db
+backend/.env
+backend/scratch_*.py
+backend/test_auth.py
+backend/verify_db.py
+frontend/node_modules/
+frontend/.next/
+frontend/.env*.local
+.DS_Store
