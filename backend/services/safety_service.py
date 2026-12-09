@@ -6,19 +6,14 @@ from schemas import SafetyAlert
 def evaluate_product_safety(
     product: Product,
     profile: Optional[PatientProfile],
+    oncology_context: Optional[str] = None,
 ) -> SafetyAlert:
     """
     Deterministic clinical safety & contraindication screener.
     Evaluates a formulation against patient age, pregnancy/nursing status,
-    caffeine sensitivity, allergies, medications, and chronic conditions.
+    caffeine sensitivity, allergies, medications, chronic conditions,
+    and oncology/hormone-sensitive screening context.
     """
-    if profile is None:
-        return SafetyAlert(
-            product_name=product.name,
-            severity="SAFE",
-            reason="No patient-specific contraindication flags recorded on profile.",
-        )
-
     text_blob = " ".join(
         filter(
             None,
@@ -34,6 +29,62 @@ def evaluate_product_safety(
 
     alerts: List[str] = []
     severity = "SAFE"
+
+    # Oncology / hormone-sensitive screening safeguard
+    onc_blob = " ".join(
+        filter(
+            None,
+            [
+                oncology_context or "",
+                profile.chronic_conditions if profile else "",
+            ],
+        )
+    ).lower()
+
+    has_oncology_flag = any(
+        k in onc_blob
+        for k in (
+            "cancer",
+            "carcinoma",
+            "malignan",
+            "bi-rads",
+            "tumor",
+            "oncology",
+            "ca-125",
+            "ca 125",
+            "psa",
+            "cea",
+            "afp",
+            "ca 19-9",
+            "atypical",
+            "biopsy",
+        )
+    )
+
+    if has_oncology_flag:
+        if "soya" in text_blob or "isoflavones" in text_blob:
+            severity = "CONTRAINDICATED"
+            alerts.append(
+                "Contains phytoestrogens (Soya Isoflavones); avoid in hormone-sensitive or oncology workups without oncologist clearance."
+            )
+        else:
+            severity = "CAUTION"
+            alerts.append(
+                "Oncology/abnormal screening flag detected — confirm all nutraceuticals with your treating physician/oncologist first."
+            )
+
+    if profile is None:
+        if not alerts:
+            return SafetyAlert(
+                product_name=product.name,
+                severity="SAFE",
+                reason="No patient-specific contraindication flags recorded on profile.",
+            )
+        return SafetyAlert(
+            product_name=product.name,
+            severity=severity,
+            reason=" ".join(alerts),
+        )
 
     # 1. Pediatric age restriction (< 12 years)
     if profile.age is not None and profile.age < 12:
@@ -90,7 +141,17 @@ def evaluate_product_safety(
         if any(k in text_blob for k in ("piperine", "curcumin", "guggul", "omega-3")):
             if any(
                 m in meds_blob
-                for m in ("warfarin", "aspirin", "blood thinner", "anticoagulant", "metformin", "insulin", "thyroid", "levothyroxine")
+                for m in (
+                    "warfarin",
+                    "aspirin",
+                    "blood thinner",
+                    "anticoagulant",
+                    "metformin",
+                    "insulin",
+                    "thyroid",
+                    "levothyroxine",
+                    "chemotherapy",
+                )
             ):
                 if severity == "SAFE":
                     severity = "CAUTION"
@@ -123,5 +184,6 @@ def evaluate_product_safety(
 def screen_products_for_patient(
     products: List[Product],
     profile: Optional[PatientProfile],
+    oncology_context: Optional[str] = None,
 ) -> List[SafetyAlert]:
-    return [evaluate_product_safety(p, profile) for p in products]
+    return [evaluate_product_safety(p, profile, oncology_context=oncology_context) for p in products]

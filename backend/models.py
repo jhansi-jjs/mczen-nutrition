@@ -172,9 +172,16 @@ class LabReport(Base):
     patient_id = Column(Integer, ForeignKey("patient_profiles.id"), nullable=False)
     uploaded_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     filename = Column(String, nullable=False)
+    report_category = Column(String, default="GENERAL_LAB")  # GENERAL_LAB | ONCOLOGY_SCREENING
+    triage_level = Column(String, default="ROUTINE_WELLNESS")  # URGENT_DOCTOR_REQUIRED | DOCTOR_FOLLOWUP_RECOMMENDED | ROUTINE_WELLNESS
+    doctor_visit_required = Column(Boolean, default=False)
+    doctor_recommendation = Column(Text, nullable=True)
     biomarkers_json = Column(Text, nullable=True)
     risk_flags_json = Column(Text, nullable=True)
     recommended_tags_json = Column(Text, nullable=True)
+    home_remedies_json = Column(Text, nullable=True)
+    company_supplements_json = Column(Text, nullable=True)
+    pharmacy_options_json = Column(Text, nullable=True)
     ai_interpretation = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

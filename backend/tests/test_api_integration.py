@@ -104,7 +104,7 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert err_res.status_code == 500
     assert err_res.json()["detail"] == "Assistant temporarily unavailable. Please try again in a moment."
 
-    # 3. Manual Lab Panel analysis
+    # 3. Manual Lab Panel analysis + Oncology Screening triage
     lab_res = client.post(
         "/labs/analyze-panel",
         headers=p_headers,
@@ -114,7 +114,25 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
         },
     )
     assert lab_res.status_code == 201
-    assert "bone_health" in lab_res.json()["recommended_tags"]
+    lab_data = lab_res.json()
+    assert "bone_health" in lab_data["recommended_tags"]
+    assert lab_data["doctor_visit_required"] is True
+    assert len(lab_data["home_remedies"]) > 0
+    assert len(lab_data["company_supplements"]) > 0
+    assert len(lab_data["pharmacy_options"]) > 0
+
+    onc_res = client.post(
+        "/labs/analyze-panel",
+        headers=p_headers,
+        json={
+            "report_title": "Early Screening Panel",
+            "biomarkers": [{"name": "PSA", "value": "7.5", "unit": "ng/mL"}],
+        },
+    )
+    assert onc_res.status_code == 201
+    assert onc_res.json()["report_category"] == "ONCOLOGY_SCREENING"
+    assert onc_res.json()["triage_level"] == "URGENT_DOCTOR_REQUIRED"
+    assert onc_res.json()["doctor_visit_required"] is True
 
     # 4. Care Plan Generation (Patient -> DRAFT; Patient cannot approve; Doctor approves)
     cp_res = client.post(

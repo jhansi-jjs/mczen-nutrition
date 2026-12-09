@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { UserPlus, Mail, Lock, UserCircle } from "lucide-react";
+import { UserPlus, Mail, Lock, UserCircle, Leaf } from "lucide-react";
 import api from "@/lib/api";
 
 export default function RegisterPage() {
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("PATIENT");
@@ -20,16 +20,18 @@ export default function RegisterPage() {
 
     try {
       await api.post("/auth/register", {
+        full_name: fullName.trim() || undefined,
         email,
         password,
-        role
+        role,
       });
       setSuccess(true);
       setTimeout(() => {
         window.location.href = "/login";
-      }, 2000);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Failed to register");
+      }, 1500);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      setError(typeof detail === "string" ? detail : "Failed to register");
     } finally {
       setLoading(false);
     }
@@ -37,91 +39,91 @@ export default function RegisterPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2574&auto=format&fit=crop')] bg-cover bg-center">
-        <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative z-10 w-full max-w-md p-8 glass rounded-2xl text-center">
-          <div className="w-16 h-16 bg-mczen-green rounded-full flex items-center justify-center mx-auto mb-4">
-            <UserPlus className="w-8 h-8 text-white" />
+      <div className="min-h-screen flex items-center justify-center bg-[#0F2942] p-4">
+        <div className="w-full max-w-md p-8 bg-white rounded-2xl text-center shadow-2xl text-slate-900">
+          <div className="w-14 h-14 bg-[#0D7A5F] rounded-full flex items-center justify-center mx-auto mb-4">
+            <UserPlus className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Registration Successful!</h2>
-          <p className="text-gray-600 dark:text-gray-300">Redirecting you to login...</p>
-        </motion.div>
+          <h2 className="text-xl font-bold text-[#0F2942] mb-2">Account Created!</h2>
+          <p className="text-sm text-slate-600">Redirecting you to sign in...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2574&auto=format&fit=crop')] bg-cover bg-center py-12">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-      
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative z-10 w-full max-w-md p-8 glass rounded-2xl"
-      >
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-mczen-gold rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg shadow-mczen-gold/30">
-            <UserPlus className="w-8 h-8 text-white" />
+    <div className="min-h-screen flex items-center justify-center bg-[#0F2942] p-4">
+      <div className="w-full max-w-md p-7 sm:p-8 bg-white rounded-2xl shadow-2xl border border-slate-200 text-slate-900">
+        <div className="text-center mb-6">
+          <div className="w-14 h-14 bg-[#0D7A5F] rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md">
+            <Leaf className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Join McZEN AI</h2>
-          <p className="text-gray-600 dark:text-gray-300">Create your personalized wellness account</p>
+          <h2 className="text-2xl font-extrabold text-[#0F2942]">Join McZEN AI</h2>
+          <p className="text-sm text-slate-600 mt-1">Create your clinical or patient account</p>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500 text-red-500 p-3 rounded-lg mb-6 text-sm text-center">
+          <div className="bg-red-50 border border-red-300 text-red-800 p-3 rounded-xl mb-5 text-xs font-semibold text-center">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="space-y-6">
+        <form onSubmit={handleRegister} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Account Type</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Full Name</label>
+            <input
+              type="text"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="block w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D7A5F]"
+              placeholder="Enter your full name"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Account Type</label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <UserCircle className="h-5 w-5 text-gray-400" />
-              </div>
+              <UserCircle className="h-4 w-4 text-slate-400 absolute left-3 top-3.5" />
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white/50 dark:bg-black/50 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-mczen-gold focus:border-transparent transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D7A5F]"
               >
                 <option value="PATIENT">Patient</option>
                 <option value="DOCTOR">Doctor</option>
                 <option value="NUTRITIONIST">Nutritionist</option>
+                <option value="ADMIN">Admin</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Email Address</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address</label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-gray-400" />
-              </div>
+              <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3.5" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white/50 dark:bg-black/50 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-mczen-gold focus:border-transparent transition-all"
-                placeholder="user@mczen.com"
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D7A5F]"
+                placeholder="user@example.com"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Password</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Password (min 6 chars)</label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-gray-400" />
-              </div>
+              <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-3.5" />
               <input
                 type="password"
                 required
+                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white/50 dark:bg-black/50 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-mczen-gold focus:border-transparent transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D7A5F]"
                 placeholder="••••••••"
               />
             </div>
@@ -130,19 +132,20 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-mczen-gold hover:bg-mczen-gold/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-mczen-gold transition-colors disabled:opacity-70"
+            className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#0D7A5F] hover:bg-[#0B664F] transition-colors disabled:opacity-60"
           >
+            <UserPlus className="w-4 h-4" />
             {loading ? "Creating account..." : "Create Account"}
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-gray-600 dark:text-gray-400">
-          Already have an account?{' '}
-          <a href="/login" className="font-medium text-mczen-gold hover:text-mczen-green transition-colors">
+        <p className="mt-6 text-center text-xs text-slate-600">
+          Already have an account?{" "}
+          <a href="/login" className="font-bold text-[#0D7A5F] hover:underline">
             Sign in
           </a>
         </p>
-      </motion.div>
+      </div>
     </div>
   );
 }

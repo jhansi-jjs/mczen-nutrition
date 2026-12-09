@@ -3,18 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { CalendarCheck, Printer, Sparkles, CheckCircle2, ShieldAlert, Loader2 } from "lucide-react";
 import api from "@/lib/api";
-import { CarePlan } from "@/types/clinical";
-
-const GOAL_OPTIONS = [
-  { id: "stress", label: "Stress & Sleep" },
-  { id: "gut_health", label: "Gut Health & Digestion" },
-  { id: "weight_management", label: "Weight & Metabolism" },
-  { id: "hormonal_balance", label: "Hormonal / PCOS" },
-  { id: "menopause", label: "Menopause Support" },
-  { id: "immunity", label: "Immunity & Recovery" },
-  { id: "energy", label: "Energy & Focus" },
-  { id: "bone_health", label: "Bone & Joint Health" },
-];
+import { CarePlan, FoodGuidanceItem, Product } from "@/types/clinical";
 
 interface Props {
   userRole: string;
@@ -23,26 +12,46 @@ interface Props {
 
 export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
   const [plans, setPlans] = useState<CarePlan[]>([]);
-  const [selectedGoals, setSelectedGoals] = useState<string[]>(["stress", "gut_health"]);
+  const [availableGoals, setAvailableGoals] = useState<string[]>([]);
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
   const isClinician = ["DOCTOR", "NUTRITIONIST", "ADMIN"].includes(userRole);
 
-  const fetchPlans = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const url = targetPatientId ? `/care-plans?patient_id=${targetPatientId}` : "/care-plans";
-      const res = await api.get(url);
-      setPlans(res.data || []);
+      const planUrl = targetPatientId ? `/care-plans?patient_id=${targetPatientId}` : "/care-plans";
+      const [planRes, foodRes, prodRes] = await Promise.all([
+        api.get(planUrl),
+        api.get("/food-guidance"),
+        api.get("/products"),
+      ]);
+      setPlans(planRes.data || []);
+
+      // Dynamically derive goal tags directly from DB FoodGuidance + Product health_tags
+      const tagSet = new Set<string>();
+      (foodRes.data as FoodGuidanceItem[]).forEach((fg) => {
+        if (fg.health_tag) tagSet.add(fg.health_tag.trim());
+      });
+      (prodRes.data as Product[]).forEach((p) => {
+        if (p.health_tags) {
+          p.health_tags.split(",").forEach((t) => {
+            const clean = t.trim();
+            if (clean) tagSet.add(clean);
+          });
+        }
+      });
+      setAvailableGoals(Array.from(tagSet));
     } finally {
       setLoading(false);
     }
   }, [targetPatientId]);
 
   useEffect(() => {
-    fetchPlans();
-  }, [fetchPlans]);
+    fetchData();
+  }, [fetchData]);
 
   const toggleGoal = (id: string) => {
     setSelectedGoals((prev) =>
@@ -71,41 +80,41 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="glass p-6 rounded-3xl border border-gray-200/50 dark:border-gray-800 shadow-xl space-y-4 print:hidden">
+      <div className="clinical-card p-5 sm:p-6 rounded-2xl space-y-4 print:hidden">
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarCheck className="w-5 h-5 text-mczen-green" />
+          <div className="flex items-center gap-2.5">
+            <CalendarCheck className="w-5 h-5 text-[#0D7A5F]" />
             <div>
-              <h2 className="font-bold text-gray-900 dark:text-white">30-Day Clinical Care Plan Generator</h2>
-              <p className="text-xs text-gray-500">Safety-screened formulation schedule + dietary guidance (Zero pricing exposed)</p>
+              <h2 className="font-bold text-slate-900 text-base">30-Day Clinical Care Plan Generator</h2>
+              <p className="text-xs text-slate-600">Select your live health focus tags derived from our database</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-semibold flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-2"
           >
-            <Printer className="w-4 h-4 text-mczen-gold" />
+            <Printer className="w-4 h-4 text-[#0F2942]" />
             Print / Export PDF
           </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {GOAL_OPTIONS.map((g) => {
-            const active = selectedGoals.includes(g.id);
+          {availableGoals.map((tag) => {
+            const active = selectedGoals.includes(tag);
             return (
               <button
-                key={g.id}
+                key={tag}
                 type="button"
-                onClick={() => toggleGoal(g.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                onClick={() => toggleGoal(tag)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all capitalize ${
                   active
-                    ? "bg-mczen-green text-white border-mczen-green"
-                    : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700"
+                    ? "bg-[#0D7A5F] text-white border-[#0D7A5F]"
+                    : "bg-slate-50 text-slate-700 border-slate-300 hover:border-[#0D7A5F]"
                 }`}
               >
-                {g.label}
+                {tag.replace(/_/g, " ")}
               </button>
             );
           })}
@@ -115,35 +124,35 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
           type="button"
           disabled={generating || selectedGoals.length === 0}
           onClick={handleGenerate}
-          className="px-5 py-2.5 rounded-xl bg-mczen-gold text-white text-xs font-bold hover:bg-mczen-gold/90 disabled:opacity-50 flex items-center gap-2 shadow-md"
+          className="px-5 py-2.5 rounded-xl bg-[#0F2942] text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50 flex items-center gap-2"
         >
-          {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-400" />}
           Generate Personalized Care Plan
         </button>
       </div>
 
       {loading ? (
-        <div className="text-xs text-gray-400 flex items-center gap-2">
+        <div className="text-xs text-slate-600 flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" /> Loading care plans...
         </div>
       ) : plans.length === 0 ? (
-        <div className="p-6 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 text-center text-xs text-gray-500">
-          Select health goals above and click Generate Personalized Care Plan.
+        <div className="clinical-card p-6 rounded-2xl border-dashed text-center text-xs text-slate-600">
+          Select one or more health focus tags above to generate a dynamic safety-screened care plan.
         </div>
       ) : (
         plans.map((plan) => (
-          <div key={plan.id} className="glass p-6 rounded-3xl border border-gray-200/60 dark:border-gray-800 space-y-4 print:border-gray-400 print:shadow-none">
+          <div key={plan.id} className="clinical-card p-6 rounded-2xl space-y-4 print:border-slate-400 print:shadow-none">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h3 className="font-bold text-base text-gray-900 dark:text-white">{plan.title}</h3>
-                <p className="text-[11px] text-gray-500">Clinical Protocol ID #{plan.id}</p>
+                <h3 className="font-bold text-base text-slate-900">{plan.title}</h3>
+                <p className="text-[11px] text-slate-500">Clinical Protocol ID #{plan.id}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span
                   className={`text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1 ${
                     plan.status === "APPROVED"
-                      ? "bg-emerald-500/15 text-emerald-600"
-                      : "bg-amber-500/15 text-amber-600"
+                      ? "bg-emerald-100 text-emerald-900"
+                      : "bg-amber-100 text-amber-900"
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -152,7 +161,7 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
                 {isClinician && plan.status !== "APPROVED" && (
                   <button
                     onClick={() => handleApprove(plan.id)}
-                    className="px-3 py-1 rounded-xl bg-mczen-green text-white text-xs font-semibold hover:bg-mczen-green/90 print:hidden"
+                    className="px-3 py-1 rounded-xl bg-[#0D7A5F] text-white text-xs font-bold hover:bg-[#0B664F] print:hidden"
                   >
                     Approve Plan
                   </button>
@@ -161,44 +170,44 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-mczen-green">Daily Formulation Schedule</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0D7A5F]">Daily Formulation Schedule</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {plan.regimen.map((item, idx) => (
-                  <div key={idx} className="p-3.5 rounded-2xl bg-white/70 dark:bg-gray-900/70 border border-gray-100 dark:border-gray-800 space-y-1">
+                  <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-mczen-gold">{item.time_of_day}</span>
+                      <span className="text-[11px] font-bold text-amber-800">{item.time_of_day}</span>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-md font-bold flex items-center gap-1 ${
+                        className={`text-[10px] px-2 py-0.5 rounded font-bold flex items-center gap-1 ${
                           item.safety_status === "SAFE"
-                            ? "bg-emerald-500/15 text-emerald-600"
+                            ? "bg-emerald-100 text-emerald-900"
                             : item.safety_status === "CAUTION"
-                            ? "bg-amber-500/15 text-amber-600"
-                            : "bg-red-500/15 text-red-600"
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-red-100 text-red-900"
                         }`}
                       >
                         <ShieldAlert className="w-3 h-3" /> {item.safety_status}
                       </span>
                     </div>
-                    <div className="font-bold text-sm text-gray-900 dark:text-white">{item.product_name}</div>
-                    <div className="text-xs text-gray-600 dark:text-gray-300">{item.dosage}</div>
-                    {item.safety_note && <div className="text-[11px] text-gray-500">{item.safety_note}</div>}
+                    <div className="font-bold text-sm text-slate-900">{item.product_name}</div>
+                    <div className="text-xs text-slate-700">{item.dosage}</div>
+                    {item.safety_note && <div className="text-[11px] text-slate-600">{item.safety_note}</div>}
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-gray-200/60 dark:border-gray-800 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 text-xs">
               <div className="space-y-1.5">
-                <h4 className="font-bold text-emerald-600">Foods to Favor</h4>
-                <ul className="list-disc pl-4 space-y-1 text-gray-700 dark:text-gray-300">
+                <h4 className="font-bold text-emerald-800">Foods to Favor</h4>
+                <ul className="list-disc pl-4 space-y-1 text-slate-800">
                   {(plan.dietary_plan.foods_to_favor || []).map((f, i) => (
                     <li key={i}>{f}</li>
                   ))}
                 </ul>
               </div>
               <div className="space-y-1.5">
-                <h4 className="font-bold text-red-500">Foods to Limit</h4>
-                <ul className="list-disc pl-4 space-y-1 text-gray-700 dark:text-gray-300">
+                <h4 className="font-bold text-red-700">Foods to Limit</h4>
+                <ul className="list-disc pl-4 space-y-1 text-slate-800">
                   {(plan.dietary_plan.foods_to_limit || []).map((f, i) => (
                     <li key={i}>{f}</li>
                   ))}
@@ -207,8 +216,8 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
             </div>
 
             {plan.lifestyle_notes && (
-              <div className="p-3 rounded-xl bg-mczen-green/5 text-xs text-gray-700 dark:text-gray-300">
-                <span className="font-bold text-mczen-green">Lifestyle & Safety Note: </span>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
+                <span className="font-bold text-[#0F2942]">Lifestyle & Safety Note: </span>
                 {plan.lifestyle_notes}
               </div>
             )}

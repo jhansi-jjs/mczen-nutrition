@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 from api.deps import get_current_active_user, resolve_target_patient_profile
 from database import get_db
 from models import LabReport, User
-from schemas import BiomarkerItem, LabReportResponse, ManualLabAnalyzeRequest
+from schemas import BiomarkerItem, LabReportResponse, ManualLabAnalyzeRequest, SupplementSuggestion
 from services.audit_service import log_audit
 from services.lab_service import (
+    build_supportive_recommendations,
     evaluate_biomarkers,
     extract_biomarkers_from_file,
     generate_lab_interpretation,
@@ -21,16 +22,92 @@ def _serialize_lab(row: LabReport) -> LabReportResponse:
     biomarkers = [BiomarkerItem(**b) for b in (json.loads(row.biomarkers_json) if row.biomarkers_json else [])]
     risk_flags = json.loads(row.risk_flags_json) if row.risk_flags_json else []
     tags = json.loads(row.recommended_tags_json) if row.recommended_tags_json else []
+    remedies = json.loads(row.home_remedies_json) if row.home_remedies_json else []
+    company_supps = [
+        SupplementSuggestion(**s)
+        for s in (json.loads(row.company_supplements_json) if row.company_supplements_json else [])
+    ]
+    pharmacy_supps = [
+        SupplementSuggestion(**s)
+        for s in (json.loads(row.pharmacy_options_json) if row.pharmacy_options_json else [])
+    ]
     return LabReportResponse(
         id=row.id,
         patient_id=row.patient_id,
         filename=row.filename,
+        report_category=row.report_category or "GENERAL_LAB",
+        triage_level=row.triage_level or "ROUTINE_WELLNESS",
+        doctor_visit_required=bool(row.doctor_visit_required),
+        doctor_recommendation=row.doctor_recommendation,
         biomarkers=biomarkers,
         risk_flags=risk_flags,
         recommended_tags=tags,
+        home_remedies=remedies,
+        company_supplements=company_supps,
+        pharmacy_options=pharmacy_supps,
         ai_interpretation=row.ai_interpretation,
         created_at=row.created_at,
     )
+
+
+def _persist_lab_analysis(
+    db: Session,
+    current_user: User,
+    profile_id: int,
+    profile,
+    filename: str,
+    raw_biomarkers: List[BiomarkerItem],
+    notes: Optional[str] = None,
+    precomputed_interpretation: Optional[str] = None,
+) -> LabReport:
+    (
+        evaluated,
+        risk_flags,
+        tags,
+        report_category,
+        doctor_required,
+        triage_level,
+        doctor_reason,
+    ) = evaluate_biomarkers(raw_biomarkers, notes=notes)
+
+    home_remedies, company_supps, pharmacy_supps = build_supportive_recommendations(
+        db=db,
+        biomarkers=evaluated,
+        risk_flags=risk_flags,
+        recommended_tags=tags,
+        triage_level=triage_level,
+        profile=profile,
+    )
+
+    interpretation = precomputed_interpretation or generate_lab_interpretation(
+        biomarkers=evaluated,
+        risk_flags=risk_flags,
+        recommended_tags=tags,
+        triage_level=triage_level,
+        doctor_recommendation=doctor_reason,
+        profile=profile,
+    )
+
+    record = LabReport(
+        patient_id=profile_id,
+        uploaded_by_user_id=current_user.id,
+        filename=filename,
+        report_category=report_category,
+        triage_level=triage_level,
+        doctor_visit_required=doctor_required,
+        doctor_recommendation=doctor_reason,
+        biomarkers_json=json.dumps([b.model_dump() for b in evaluated]),
+        risk_flags_json=json.dumps(risk_flags),
+        recommended_tags_json=json.dumps(tags),
+        home_remedies_json=json.dumps(home_remedies),
+        company_supplements_json=json.dumps([s.model_dump() for s in company_supps]),
+        pharmacy_options_json=json.dumps([s.model_dump() for s in pharmacy_supps]),
+        ai_interpretation=interpretation,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
 
 
 @router.post("/analyze-panel", response_model=LabReportResponse, status_code=status.HTTP_201_CREATED)
@@ -40,26 +117,19 @@ def analyze_manual_lab_panel(
     current_user: User = Depends(get_current_active_user),
 ):
     profile = resolve_target_patient_profile(db, current_user, payload.patient_id)
-    if not payload.biomarkers:
-        raise HTTPException(status_code=400, detail="At least one biomarker value is required.")
+    if not payload.biomarkers and not payload.notes:
+        raise HTTPException(status_code=400, detail="Provide at least one biomarker value or clinical report note.")
 
-    evaluated, risk_flags, tags = evaluate_biomarkers(payload.biomarkers)
-    interpretation = generate_lab_interpretation(evaluated, risk_flags, tags, profile)
-
-    record = LabReport(
-        patient_id=profile.id,
-        uploaded_by_user_id=current_user.id,
+    record = _persist_lab_analysis(
+        db=db,
+        current_user=current_user,
+        profile_id=profile.id,
+        profile=profile,
         filename=payload.report_title,
-        biomarkers_json=json.dumps([b.model_dump() for b in evaluated]),
-        risk_flags_json=json.dumps(risk_flags),
-        recommended_tags_json=json.dumps(tags),
-        ai_interpretation=interpretation,
+        raw_biomarkers=payload.biomarkers,
+        notes=payload.notes,
     )
-    db.add(record)
-    db.commit()
-    db.refresh(record)
-
-    log_audit(db, current_user, "LAB_PANEL_ANALYZED", "lab_report", str(record.id), {"patient_id": profile.id})
+    log_audit(db, current_user, "LAB_PANEL_ANALYZED", "lab_report", str(record.id), {"triage": record.triage_level})
     return _serialize_lab(record)
 
 
@@ -76,31 +146,25 @@ async def analyze_uploaded_lab_report(
         raise HTTPException(status_code=400, detail="Unsupported file type. Upload PNG, JPG, WEBP, or PDF.")
 
     file_bytes = await file.read()
-    if not file_bytes or len(file_bytes) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File must be non-empty and under 8MB.")
+    if not file_bytes or len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File must be non-empty and under 10MB.")
 
     try:
-        raw_biomarkers = extract_biomarkers_from_file(file_bytes, file.content_type)
+        raw_biomarkers, notes, precomputed_interp = extract_biomarkers_from_file(file_bytes, file.content_type)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not extract lab biomarkers from file: {exc}")
 
-    evaluated, risk_flags, tags = evaluate_biomarkers(raw_biomarkers)
-    interpretation = generate_lab_interpretation(evaluated, risk_flags, tags, profile)
-
-    record = LabReport(
-        patient_id=profile.id,
-        uploaded_by_user_id=current_user.id,
-        filename=file.filename or "uploaded_lab_report",
-        biomarkers_json=json.dumps([b.model_dump() for b in evaluated]),
-        risk_flags_json=json.dumps(risk_flags),
-        recommended_tags_json=json.dumps(tags),
-        ai_interpretation=interpretation,
+    record = _persist_lab_analysis(
+        db=db,
+        current_user=current_user,
+        profile_id=profile.id,
+        profile=profile,
+        filename=file.filename or "scanned_lab_report",
+        raw_biomarkers=raw_biomarkers,
+        notes=notes,
+        precomputed_interpretation=precomputed_interp,
     )
-    db.add(record)
-    db.commit()
-    db.refresh(record)
-
-    log_audit(db, current_user, "LAB_OCR_ANALYZED", "lab_report", str(record.id), {"filename": record.filename})
+    log_audit(db, current_user, "LAB_OCR_ANALYZED", "lab_report", str(record.id), {"filename": record.filename, "triage": record.triage_level})
     return _serialize_lab(record)
 
 

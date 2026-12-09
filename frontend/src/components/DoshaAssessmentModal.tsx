@@ -26,13 +26,14 @@ export default function DoshaAssessmentModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const [age, setAge] = useState(existingProfile?.age?.toString() || "30");
-  const [gender, setGender] = useState(existingProfile?.gender || "Female");
-  const [heightCm, setHeightCm] = useState(existingProfile?.height?.toString() || "165");
-  const [weightKg, setWeightKg] = useState(existingProfile?.weight?.toString() || "62");
-  const [sleepHours, setSleepHours] = useState("7");
-  const [stressRating, setStressRating] = useState("5");
-  const [dietQuality, setDietQuality] = useState("7");
+  // No synthetic defaults — only pre-populate if real saved profile values exist
+  const [age, setAge] = useState(existingProfile?.age != null ? String(existingProfile.age) : "");
+  const [gender, setGender] = useState(existingProfile?.gender || "");
+  const [heightCm, setHeightCm] = useState(existingProfile?.height != null ? String(existingProfile.height) : "");
+  const [weightKg, setWeightKg] = useState(existingProfile?.weight != null ? String(existingProfile.weight) : "");
+  const [sleepHours, setSleepHours] = useState("");
+  const [stressRating, setStressRating] = useState("");
+  const [dietQuality, setDietQuality] = useState("");
   const [allergies, setAllergies] = useState(existingProfile?.allergies || "");
   const [medications, setMedications] = useState(existingProfile?.current_medications || "");
   const [conditions, setConditions] = useState(existingProfile?.chronic_conditions || "");
@@ -50,9 +51,22 @@ export default function DoshaAssessmentModal({
   if (!isOpen) return null;
 
   const answeredCount = Object.keys(answers).length;
+  const biometricsValid =
+    Number(age) >= 1 &&
+    gender !== "" &&
+    Number(heightCm) > 30 &&
+    Number(weightKg) > 5 &&
+    Number(sleepHours) >= 1 &&
+    Number(stressRating) >= 1 &&
+    Number(dietQuality) >= 1;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
 
   const handleSubmit = async () => {
+    if (!biometricsValid) {
+      setError("Please fill in all real biometric measurements in Step 1.");
+      setStep("biometrics");
+      return;
+    }
     if (!allAnswered) {
       setError(`Please answer all ${questions.length} constitutional questions.`);
       return;
@@ -91,113 +105,105 @@ export default function DoshaAssessmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-mczen-green/5">
-          <div className="flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-mczen-green" />
+    <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-300 shadow-2xl overflow-hidden text-slate-900">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-[#0F2942] text-white">
+          <div className="flex items-center gap-2.5">
+            <ClipboardList className="w-5 h-5 text-amber-400" />
             <div>
-              <h2 className="font-bold text-gray-900 dark:text-white">
-                Prakriti (Dosha) & Clinical Safety Assessment
-              </h2>
-              <p className="text-xs text-gray-500">
-                12-domain weighted Ayurvedic & biometric clinical evaluation
-              </p>
+              <h2 className="font-bold text-sm sm:text-base">Prakriti (Dosha) & Safety Assessment</h2>
+              <p className="text-xs text-slate-300">Enter your real measurements & answer all {questions.length || 12} questions</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800">
-            <X className="w-5 h-5 text-gray-500" />
+          <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/10 text-white">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Step Tabs */}
-        <div className="px-6 py-2.5 bg-gray-50 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 flex gap-3 text-xs font-semibold">
+        <div className="px-5 py-2.5 bg-slate-100 border-b border-slate-200 flex gap-2 text-xs font-semibold overflow-x-auto">
           <button
             onClick={() => setStep("biometrics")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              step === "biometrics"
-                ? "bg-mczen-green text-white"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-200/50"
+            className={`px-3 py-1.5 rounded-lg whitespace-nowrap ${
+              step === "biometrics" ? "bg-[#0D7A5F] text-white" : "bg-white text-slate-700 border border-slate-300"
             }`}
           >
-            1. Biometrics & Safety Flags
+            1. Biometrics & Safety
           </button>
           <button
             onClick={() => setStep("questions")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              step === "questions"
-                ? "bg-mczen-green text-white"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-200/50"
+            className={`px-3 py-1.5 rounded-lg whitespace-nowrap ${
+              step === "questions" ? "bg-[#0D7A5F] text-white" : "bg-white text-slate-700 border border-slate-300"
             }`}
           >
-            2. Constitutional Questionnaire ({answeredCount}/{questions.length})
+            2. Questionnaire ({answeredCount}/{questions.length})
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-white">
           {error && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 text-xs font-medium">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-semibold">
               {error}
             </div>
           )}
 
           {step === "biometrics" ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Age (yrs)</label>
-                  <input type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Age (years) *</label>
+                  <input type="number" min={1} max={120} placeholder="e.g. 28" value={age} onChange={(e) => setAge(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Gender</label>
-                  <select value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Gender *</label>
+                  <select value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm">
+                    <option value="">Select gender</option>
                     <option value="Female">Female</option>
                     <option value="Male">Male</option>
                     <option value="Other">Other</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Height (cm)</label>
-                  <input type="number" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Height (cm) *</label>
+                  <input type="number" min={40} max={250} placeholder="e.g. 168" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Weight (kg)</label>
-                  <input type="number" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Weight (kg) *</label>
+                  <input type="number" min={10} max={300} placeholder="e.g. 64" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Sleep (hrs/night)</label>
-                  <input type="number" step="0.5" min={1} max={16} value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Avg Sleep (hrs/night) *</label>
+                  <input type="number" step="0.5" min={1} max={16} placeholder="e.g. 7.5" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Stress Level (1-10)</label>
-                  <input type="number" min={1} max={10} value={stressRating} onChange={(e) => setStressRating(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Stress Rating (1-10) *</label>
+                  <input type="number" min={1} max={10} placeholder="1 (low) to 10 (high)" value={stressRating} onChange={(e) => setStressRating(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                  Diet Quality Self-Rating (1-10): <span className="text-mczen-green font-bold">{dietQuality}</span>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Diet Quality Rating (1-10) *
                 </label>
-                <input type="range" min={1} max={10} value={dietQuality} onChange={(e) => setDietQuality(e.target.value)} className="w-full accent-mczen-green" />
+                <input type="number" min={1} max={10} placeholder="1 (poor) to 10 (balanced)" value={dietQuality} onChange={(e) => setDietQuality(e.target.value)} className="w-full sm:w-1/3 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm" />
               </div>
 
-              <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
-                  <ShieldAlert className="w-4 h-4" />
-                  Clinical Contraindication Screening
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                  <ShieldAlert className="w-4 h-4 text-amber-700" />
+                  Clinical Contraindication & Safety Screening (Optional)
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input type="text" placeholder="Allergies (e.g., soy, oats)" value={allergies} onChange={(e) => setAllergies(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs" />
-                  <input type="text" placeholder="Current Meds (e.g., warfarin, metformin)" value={medications} onChange={(e) => setMedications(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs" />
-                  <input type="text" placeholder="Conditions (e.g., thyroid, PCOS)" value={conditions} onChange={(e) => setConditions(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs" />
+                  <input type="text" placeholder="Allergies (e.g., soy, oats)" value={allergies} onChange={(e) => setAllergies(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs" />
+                  <input type="text" placeholder="Medications (e.g., warfarin)" value={medications} onChange={(e) => setMedications(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs" />
+                  <input type="text" placeholder="Conditions (e.g., thyroid, PCOS)" value={conditions} onChange={(e) => setConditions(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs" />
                 </div>
                 <div className="flex flex-wrap gap-6 pt-1">
-                  <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input type="checkbox" checked={isPregnant} onChange={(e) => setIsPregnant(e.target.checked)} className="rounded accent-mczen-green" />
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                    <input type="checkbox" checked={isPregnant} onChange={(e) => setIsPregnant(e.target.checked)} className="rounded accent-[#0D7A5F] w-4 h-4" />
                     Pregnant or Nursing
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input type="checkbox" checked={caffeineSens} onChange={(e) => setCaffeineSens(e.target.checked)} className="rounded accent-mczen-green" />
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                    <input type="checkbox" checked={caffeineSens} onChange={(e) => setCaffeineSens(e.target.checked)} className="rounded accent-[#0D7A5F] w-4 h-4" />
                     Caffeine Sensitive
                   </label>
                 </div>
@@ -206,13 +212,13 @@ export default function DoshaAssessmentModal({
           ) : (
             <div className="space-y-4">
               {questions.map((q, idx) => (
-                <div key={q.id} className="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50 space-y-2.5">
+                <div key={q.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-mczen-gold">{q.domain}</span>
-                    <span className="text-xs text-gray-400">Q{idx + 1}</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">{q.domain}</span>
+                    <span className="text-xs font-semibold text-slate-500">Q{idx + 1}</span>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{q.question}</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <p className="text-sm font-bold text-slate-900">{q.question}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {(["Vata", "Pitta", "Kapha"] as const).map((dosha) => {
                       const active = answers[q.id] === dosha;
                       return (
@@ -222,13 +228,13 @@ export default function DoshaAssessmentModal({
                           onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: dosha }))}
                           className={`p-3 rounded-xl text-left border text-xs transition-all ${
                             active
-                              ? "border-mczen-green bg-mczen-green/10 text-gray-900 dark:text-white font-semibold ring-1 ring-mczen-green"
-                              : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-mczen-green/50"
+                              ? "border-[#0D7A5F] bg-emerald-50 text-slate-900 font-semibold ring-2 ring-[#0D7A5F]"
+                              : "border-slate-300 bg-white text-slate-700 hover:border-[#0D7A5F]"
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-mczen-green">{dosha}</span>
-                            {active && <CheckCircle2 className="w-3.5 h-3.5 text-mczen-green" />}
+                            <span className="font-bold text-[#0D7A5F]">{dosha}</span>
+                            {active && <CheckCircle2 className="w-4 h-4 text-[#0D7A5F]" />}
                           </div>
                           <span>{q.options[dosha]}</span>
                         </button>
@@ -241,14 +247,21 @@ export default function DoshaAssessmentModal({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gray-50 dark:bg-gray-950">
+        <div className="px-5 py-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
           {step === "biometrics" ? (
             <>
-              <span className="text-xs text-gray-500">Step 1 of 2</span>
+              <span className="text-xs font-medium text-slate-600">Step 1 of 2</span>
               <button
                 type="button"
-                onClick={() => setStep("questions")}
-                className="px-5 py-2.5 rounded-xl bg-mczen-green text-white text-xs font-semibold hover:bg-mczen-green/90"
+                onClick={() => {
+                  if (!biometricsValid) {
+                    setError("Please complete all required (*) biometric fields.");
+                    return;
+                  }
+                  setError("");
+                  setStep("questions");
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0D7A5F] text-white text-xs font-bold hover:bg-[#0B664F]"
               >
                 Continue to Questionnaire →
               </button>
@@ -258,7 +271,7 @@ export default function DoshaAssessmentModal({
               <button
                 type="button"
                 onClick={() => setStep("biometrics")}
-                className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
               >
                 ← Back
               </button>
@@ -266,10 +279,10 @@ export default function DoshaAssessmentModal({
                 type="button"
                 disabled={submitting || !allAnswered}
                 onClick={handleSubmit}
-                className="px-6 py-2.5 rounded-xl bg-mczen-gold text-white text-xs font-bold hover:bg-mczen-gold/90 disabled:opacity-50 flex items-center gap-2"
+                className="px-6 py-2.5 rounded-xl bg-[#0F2942] text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50 flex items-center gap-2"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Calculate Dosha & Save Clinical Profile
+                Calculate Dosha & Save Profile
               </button>
             </>
           )}

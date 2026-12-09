@@ -273,18 +273,34 @@ class BiomarkerItem(BaseModel):
 
 class ManualLabAnalyzeRequest(BaseModel):
     patient_id: Optional[int] = None
-    report_title: str = "Metabolic & Micronutrient Panel"
+    report_title: str = "Clinical Lab Panel"
     biomarkers: List[BiomarkerItem] = []
     notes: Optional[str] = None
+
+
+class SupplementSuggestion(BaseModel):
+    name: str
+    source: str  # COMPANY_CATALOG | PHARMACY_OTC
+    rationale: str
+    dosage_or_note: str
+    safety_status: str = "CAUTION"
+    safety_note: Optional[str] = None
 
 
 class LabReportResponse(BaseModel):
     id: int
     patient_id: int
     filename: str
+    report_category: str = "GENERAL_LAB"
+    triage_level: str = "ROUTINE_WELLNESS"
+    doctor_visit_required: bool = False
+    doctor_recommendation: Optional[str] = None
     biomarkers: List[BiomarkerItem] = []
     risk_flags: List[str] = []
     recommended_tags: List[str] = []
+    home_remedies: List[str] = []
+    company_supplements: List[SupplementSuggestion] = []
+    pharmacy_options: List[SupplementSuggestion] = []
     ai_interpretation: Optional[str] = None
     created_at: Optional[datetime] = None
 

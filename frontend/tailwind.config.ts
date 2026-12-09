@@ -34,27 +34,20 @@ const config: Config = {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
         mczen: {
-          green: "#0C5A3E",
-          lightGreen: "#E6F4EA",
-          gold: "#D4AF37",
-          white: "#FFFFFF",
-          gray: "#F8F9FA",
-          dark: "#1A202C"
+          navy: "#0F2942",
+          green: "#0D7A5F",
+          lightGreen: "#ECFDF5",
+          gold: "#B45309",
+          amber: "#D97706",
+          surface: "#F4F7FB",
+          ink: "#0F172A",
+          dark: "#0F2942",
         },
-      },
-      backgroundImage: {
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-conic":
-          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
     },
   },

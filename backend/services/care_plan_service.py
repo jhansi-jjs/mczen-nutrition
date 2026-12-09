@@ -1,9 +1,12 @@
 from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
+
+from core.ai import get_embedding
 from models import FoodGuidance, PatientProfile, Product
 from schemas import RegimenItem
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
 from services.safety_service import evaluate_product_safety
+from services.vector_service import search_food_guidance, search_products
 
 
 def build_care_plan(
@@ -13,9 +16,13 @@ def build_care_plan(
 ) -> Dict[str, object]:
     """
     Constructs a personalized 30-day clinical nutrition & McZEN formulation plan
-    from requested health goals, patient safety screening, and assessed Dosha (if available).
+    dynamically from Product & FoodGuidance vector search + tag matching,
+    screened against patient safety & assessed Dosha (if available).
     """
     normalized_goals = [g.strip().lower().replace(" ", "_") for g in health_goals if g.strip()]
+    goals_query = " ".join(g.replace("_", " ") for g in normalized_goals) or "general wellness"
+    q_vec = get_embedding(goals_query, allow_offline_fallback=True)
+
     all_products = db.query(Product).all()
     all_food = db.query(FoodGuidance).all()
 
@@ -25,8 +32,9 @@ def build_care_plan(
         if any(g in tags_blob or g.replace("_", " ") in tags_blob for g in normalized_goals):
             matched_products.append(p)
 
+    # Dynamic semantic vector fallback rather than static slice
     if not matched_products:
-        matched_products = all_products[:3]
+        matched_products = [p for p, _ in search_products(db, q_vec, limit=3)]
 
     slots = ["Morning (After Breakfast)", "Afternoon (With Lunch)", "Evening / Bedtime"]
     regimen: List[RegimenItem] = []
@@ -51,12 +59,19 @@ def build_care_plan(
 
     foods_favor: List[str] = []
     foods_limit: List[str] = []
-    for fg in all_food:
-        if fg.health_tag.lower() in normalized_goals or any(g in fg.health_tag.lower() for g in normalized_goals):
-            if fg.foods_to_favor:
-                foods_favor.extend([x.strip() for x in fg.foods_to_favor.split(";") if x.strip()])
-            if fg.foods_to_limit:
-                foods_limit.extend([x.strip() for x in fg.foods_to_limit.split(";") if x.strip()])
+    matched_foods = [
+        fg
+        for fg in all_food
+        if fg.health_tag.lower() in normalized_goals or any(g in fg.health_tag.lower() for g in normalized_goals)
+    ]
+    if not matched_foods:
+        matched_foods = [fg for fg, _ in search_food_guidance(db, q_vec, limit=2)]
+
+    for fg in matched_foods:
+        if fg.foods_to_favor:
+            foods_favor.extend([x.strip() for x in fg.foods_to_favor.split(";") if x.strip()])
+        if fg.foods_to_limit:
+            foods_limit.extend([x.strip() for x in fg.foods_to_limit.split(";") if x.strip()])
 
     # Only include Dosha diet principles if the patient actually has a completed Dosha assessment
     if profile and profile.dosha and profile.vata_percentage is not None:
@@ -66,25 +81,11 @@ def build_care_plan(
             foods_favor.extend(dosha_guide["favor"])
             foods_limit.extend(dosha_guide["limit"])
 
-    # Deduplicate preserving order
     favor_unique = list(dict.fromkeys(foods_favor))[:8]
     limit_unique = list(dict.fromkeys(foods_limit))[:6]
 
-    if not favor_unique:
-        favor_unique = [
-            "Fresh seasonal vegetables and whole grains",
-            "Adequate hydration (2-2.5L warm or room-temperature water daily)",
-            "Balanced protein + fiber at each meal",
-        ]
-    if not limit_unique:
-        limit_unique = [
-            "Ultra-processed snack foods and refined sugars",
-            "Late-night heavy or fried meals",
-        ]
-
     lifestyle_parts = [
-        "Maintain consistent sleep/wake schedule and 20-30 minutes of moderate daily movement.",
-        "Review any CAUTION or CONTRAINDICATED flags with your clinician before starting supplements.",
+        "Review any CAUTION or CONTRAINDICATED flags with your licensed clinician before starting supplements.",
     ]
     if profile and profile.dosha and profile.vata_percentage is not None:
         lifestyle_parts.insert(0, f"Constitutionally aligned for assessed {profile.dosha} Dosha balance.")

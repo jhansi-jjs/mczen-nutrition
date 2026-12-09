@@ -81,6 +81,14 @@ export interface Product {
   side_effects?: string;
 }
 
+export interface FoodGuidanceItem {
+  id: number;
+  health_tag: string;
+  foods_to_favor?: string;
+  foods_to_limit?: string;
+  related_products?: string;
+}
+
 export interface DoshaQuestion {
   id: string;
   domain: string;
@@ -118,13 +126,29 @@ export interface BiomarkerItem {
   status: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
 }
 
+export interface SupplementSuggestion {
+  name: string;
+  source: "COMPANY_CATALOG" | "PHARMACY_OTC";
+  rationale: string;
+  dosage_or_note: string;
+  safety_status: string;
+  safety_note?: string;
+}
+
 export interface LabReport {
   id: number;
   patient_id: number;
   filename: string;
+  report_category: "GENERAL_LAB" | "ONCOLOGY_SCREENING";
+  triage_level: "URGENT_DOCTOR_REQUIRED" | "DOCTOR_FOLLOWUP_RECOMMENDED" | "ROUTINE_WELLNESS";
+  doctor_visit_required: boolean;
+  doctor_recommendation?: string;
   biomarkers: BiomarkerItem[];
   risk_flags: string[];
   recommended_tags: string[];
+  home_remedies: string[];
+  company_supplements: SupplementSuggestion[];
+  pharmacy_options: SupplementSuggestion[];
   ai_interpretation?: string;
   created_at?: string;
 }

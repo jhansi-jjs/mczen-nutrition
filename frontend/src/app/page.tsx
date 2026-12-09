@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Leaf, Activity, Stethoscope, Sparkles, LayoutDashboard } from "lucide-react";
+import { Leaf, Activity, Stethoscope, Sparkles, LayoutDashboard, Microscope, ShieldCheck } from "lucide-react";
 
 export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -12,116 +12,111 @@ export default function Home() {
       setIsLoggedIn(true);
     }
   }, []);
+
   return (
-    <main className="min-h-screen relative overflow-hidden bg-gradient-to-br from-[#E6F4EA] to-[#F8F9FA] dark:from-mczen-dark dark:to-black">
-      {/* Animated Background Elements */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
-        <motion.div
-          animate={{ y: [0, -20, 0], opacity: [0.3, 0.6, 0.3] }}
-          transition={{ repeat: Infinity, duration: 8, ease: "easeInOut" }}
-          className="absolute -top-20 -left-20 w-96 h-96 bg-mczen-green rounded-full mix-blend-multiply filter blur-[100px] opacity-30"
-        />
-        <motion.div
-          animate={{ y: [0, 30, 0], opacity: [0.2, 0.5, 0.2] }}
-          transition={{ repeat: Infinity, duration: 10, ease: "easeInOut", delay: 1 }}
-          className="absolute top-40 right-20 w-[30rem] h-[30rem] bg-mczen-gold rounded-full mix-blend-multiply filter blur-[120px] opacity-20"
-        />
-      </div>
+    <main className="min-h-screen bg-[#F4F7FB] text-slate-900">
+      <nav className="sticky top-0 z-50 bg-[#0F2942] text-white border-b border-slate-800 px-4 sm:px-8 py-4 flex justify-between items-center shadow-md">
+        <div className="flex items-center gap-2.5 font-extrabold text-xl sm:text-2xl tracking-tight">
+          <div className="w-9 h-9 rounded-xl bg-[#0D7A5F] flex items-center justify-center">
+            <Leaf className="w-5 h-5 text-white" />
+          </div>
+          <span>
+            McZEN<span className="text-amber-400">AI</span>
+          </span>
+        </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-16">
-        <nav className="fixed top-0 left-0 right-0 z-50 glass border-b-0 rounded-b-3xl mx-4 mt-4 px-6 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-2 text-mczen-green font-bold text-2xl tracking-tighter">
-            <Leaf className="w-8 h-8 text-mczen-gold" />
-            McZEN<span className="text-mczen-gold">AI</span>
-          </div>
-          <div className="hidden md:flex gap-8 font-medium text-sm text-gray-600 dark:text-gray-300">
-            <a href="#features" className="hover:text-mczen-green transition-colors">Features</a>
-            <a href="#science" className="hover:text-mczen-green transition-colors">Science</a>
-            <a href="#about" className="hover:text-mczen-green transition-colors">About</a>
-          </div>
-          <div className="flex gap-4">
-            {isLoggedIn ? (
-              <a href="/dashboard" className="px-6 py-2 rounded-full font-medium text-white bg-mczen-green shadow-lg shadow-mczen-green/30 hover:shadow-mczen-green/50 flex items-center gap-2 transition-all">
-                <LayoutDashboard className="w-4 h-4" />
-                Go to Dashboard
+        <div className="flex gap-3">
+          {isLoggedIn ? (
+            <a
+              href="/dashboard"
+              className="px-5 py-2 rounded-xl font-bold text-sm text-white bg-[#0D7A5F] hover:bg-[#0B664F] flex items-center gap-2 transition-colors"
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              Open Portal
+            </a>
+          ) : (
+            <>
+              <a
+                href="/login"
+                className="px-4 py-2 rounded-xl font-bold text-sm text-white border border-white/30 hover:bg-white/10 transition-colors"
+              >
+                Sign In
               </a>
-            ) : (
-              <>
-                <a href="/login" className="px-6 py-2 rounded-full font-medium text-mczen-green bg-mczen-green/10 hover:bg-mczen-green/20 transition-all">
-                  Login
-                </a>
-                <a href="/register" className="px-6 py-2 rounded-full font-medium text-white bg-mczen-green shadow-lg shadow-mczen-green/30 hover:shadow-mczen-green/50 hover:-translate-y-0.5 transition-all">
-                  Get Started
-                </a>
-              </>
-            )}
-          </div>
-        </nav>
+              <a
+                href="/register"
+                className="px-5 py-2 rounded-xl font-bold text-sm text-white bg-[#0D7A5F] hover:bg-[#0B664F] transition-colors"
+              >
+                Get Started
+              </a>
+            </>
+          )}
+        </div>
+      </nav>
 
-        {/* Hero Section */}
-        <div className="text-center mt-20 max-w-4xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <span className="px-4 py-1.5 rounded-full border border-mczen-green/20 bg-mczen-green/5 text-mczen-green text-sm font-semibold tracking-wide inline-flex items-center gap-2 mb-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+        <div className="text-center max-w-4xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            <span className="px-4 py-1.5 rounded-full border border-[#0D7A5F]/30 bg-emerald-50 text-[#0D7A5F] text-xs sm:text-sm font-bold inline-flex items-center gap-2 mb-6">
               <Sparkles className="w-4 h-4" />
-              The New Wave of Wellness
+              Mobile & Web Clinical Decision Support Platform
             </span>
-            <h1 className="text-6xl md:text-8xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-8 leading-tight">
-              Ancient Wisdom.<br/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-mczen-green to-mczen-gold">
-                Modern Intelligence.
-              </span>
+            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0F2942] mb-6 leading-tight">
+              Clinical Precision.<br />
+              <span className="text-[#0D7A5F]">Ayurvedic Intelligence.</span>
             </h1>
-            <p className="text-xl text-gray-600 dark:text-gray-400 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Experience the world&apos;s most advanced AI-powered Ayurvedic clinical decision support and personalized wellness platform.
+            <p className="text-base sm:text-xl text-slate-700 mb-10 max-w-2xl mx-auto leading-relaxed">
+              Experience the world&apos;s most advanced clinical decision support system — combining phone-camera Lab &amp; Screening OCR, safety guardrails, Prakriti profiling, and evidence-grounded care plans.
             </p>
-            
-            <div className="flex justify-center gap-6">
-              <a href={isLoggedIn ? "/dashboard" : "/register"} className="px-8 py-4 rounded-full font-semibold text-white bg-mczen-green shadow-xl shadow-mczen-green/20 hover:scale-105 transition-transform inline-block">
-                {isLoggedIn ? "Open AI Portal" : "Start Health Assessment"}
+
+            <div className="flex flex-col sm:flex-row justify-center gap-4">
+              <a
+                href={isLoggedIn ? "/dashboard" : "/register"}
+                className="px-8 py-3.5 rounded-xl font-bold text-white bg-[#0D7A5F] hover:bg-[#0B664F] shadow-md transition-colors text-center"
+              >
+                {isLoggedIn ? "Open Clinical Dashboard" : "Create Clinical Account"}
               </a>
-              <a href={isLoggedIn ? "/dashboard" : "/login"} className="px-8 py-4 rounded-full font-semibold text-mczen-green bg-white shadow-xl hover:scale-105 transition-transform flex items-center gap-2 border border-gray-100">
-                <Stethoscope className="w-5 h-5" />
-                {isLoggedIn ? "Clinical Assistant" : "For Doctors"}
+              <a
+                href={isLoggedIn ? "/dashboard" : "/login"}
+                className="px-8 py-3.5 rounded-xl font-bold text-[#0F2942] bg-white border border-slate-300 hover:bg-slate-50 shadow-sm flex items-center justify-center gap-2 transition-colors"
+              >
+                <Stethoscope className="w-5 h-5 text-[#0D7A5F]" />
+                {isLoggedIn ? "Consult AI Assistant" : "Doctor / Patient Sign In"}
               </a>
             </div>
           </motion.div>
         </div>
 
-        {/* Premium Cards Grid */}
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="grid md:grid-cols-3 gap-8 mt-32"
-        >
-          <div className="glass p-8 rounded-[2rem] hover:-translate-y-2 transition-transform duration-300">
-            <div className="w-14 h-14 bg-mczen-green/10 rounded-2xl flex items-center justify-center mb-6">
-              <Activity className="w-7 h-7 text-mczen-green" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16">
+          <div className="clinical-card p-7 rounded-2xl space-y-3">
+            <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
+              <Microscope className="w-6 h-6 text-[#0D7A5F]" />
             </div>
-            <h3 className="text-xl font-bold mb-3 text-gray-900">AI Diagnostics</h3>
-            <p className="text-gray-600">Advanced OCR and NLP to analyze your lab reports and instantly generate Ayurvedic risk scores and metabolic insights.</p>
-          </div>
-          
-          <div className="glass p-8 rounded-[2rem] hover:-translate-y-2 transition-transform duration-300 border-mczen-gold/20 shadow-mczen-gold/5">
-            <div className="w-14 h-14 bg-mczen-gold/10 rounded-2xl flex items-center justify-center mb-6">
-              <Leaf className="w-7 h-7 text-mczen-gold" />
-            </div>
-            <h3 className="text-xl font-bold mb-3 text-gray-900">Dosha Prediction</h3>
-            <p className="text-gray-600">Discover your unique body constitution (Vata, Pitta, Kapha) with our scientifically validated multimodal assessment engine.</p>
+            <h3 className="text-lg font-bold text-[#0F2942]">Camera Lab &amp; Oncology OCR</h3>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Scan blood panels, pathology, or early-stage screening reports from your phone camera for instant triage, doctor escalation alerts, and supportive guidance.
+            </p>
           </div>
 
-          <div className="glass p-8 rounded-[2rem] hover:-translate-y-2 transition-transform duration-300">
-            <div className="w-14 h-14 bg-mczen-green/10 rounded-2xl flex items-center justify-center mb-6">
-              <Sparkles className="w-7 h-7 text-mczen-green" />
+          <div className="clinical-card p-7 rounded-2xl space-y-3">
+            <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center">
+              <Activity className="w-6 h-6 text-amber-800" />
             </div>
-            <h3 className="text-xl font-bold mb-3 text-gray-900">Personalized Plan</h3>
-            <p className="text-gray-600">Receive dynamically generated meal plans, yoga routines, and McZEN product recommendations tailored to your goals.</p>
+            <h3 className="text-lg font-bold text-[#0F2942]">12-Domain Dosha Engine</h3>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Weighted constitutional evaluation computing Vata, Pitta, and Kapha ratios, BMI, sleep, nutrition, and metabolic risk indices with zero fabricated defaults.
+            </p>
           </div>
-        </motion.div>
+
+          <div className="clinical-card p-7 rounded-2xl space-y-3">
+            <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6 text-[#0F2942]" />
+            </div>
+            <h3 className="text-lg font-bold text-[#0F2942]">Safety &amp; Contraindication Guardrails</h3>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Screens company formulations and OTC options against allergies, medications, pregnancy, pediatric age, and hormone-sensitive screening flags.
+            </p>
+          </div>
+        </div>
       </div>
     </main>
   );
