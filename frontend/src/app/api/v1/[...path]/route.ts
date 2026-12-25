@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:8001";
 
@@ -29,7 +29,7 @@ async function proxyRequest(
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(55000),
     });
 
     const responseHeaders = new Headers();
