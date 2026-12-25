@@ -75,6 +75,59 @@ EXERCISE_PLAYBOOK = {
         why_it_helps="Supports lymphatic circulation and mucosal immune surveillance without overexertion.",
         precaution="Rest completely if febrile or acutely ill.",
     ),
+    "heart_health": ExerciseRecommendation(
+        name="Brisk Aerobic Cardio Walk (Zone 2) + Light Mobility",
+        duration="30–40 minutes",
+        frequency="5 days/week (150 min/week)",
+        intensity="Moderate",
+        why_it_helps="Improves HDL/LDL lipid ratio, arterial endothelial nitric oxide, and resting blood pressure.",
+        precaution="Stop immediately if chest tightness, dizziness, or unusual shortness of breath occurs.",
+    ),
+    "detox": ExerciseRecommendation(
+        name="Morning Kapalabhati (Gentle Pace) + Twisting Yoga + Sweating Walk",
+        duration="25–30 minutes",
+        frequency="Daily",
+        intensity="Low to Moderate",
+        why_it_helps="Stimulates abdominal lymphatic drainage, hepatic portal circulation, and bowel motility.",
+        precaution="Avoid forceful Kapalabhati if pregnant, hypertensive, or recovering from abdominal surgery.",
+    ),
+    "skin_hair": ExerciseRecommendation(
+        name="Scalp-Circulation Inversion Yoga (Adho Mukha) + Brisk Outdoor Walk",
+        duration="20–25 minutes",
+        frequency="5 days/week",
+        intensity="Low to Moderate",
+        why_it_helps="Boosts microvascular scalp perfusion, reduces oxidative stress, and lowers cortisol shedding triggers.",
+        precaution="Rinse sweat promptly after exercise; avoid inversions with uncontrolled glaucoma/BP.",
+    ),
+    "pain_inflammation": ExerciseRecommendation(
+        name="Low-Impact Joint Mobility Flow + Gentle Swimming / Cycling",
+        duration="20–30 minutes",
+        frequency="4–5 days/week",
+        intensity="Low",
+        why_it_helps="Lubricates synovial joint cartilage and lowers systemic inflammatory cytokines without joint impact.",
+        precaution="Stop any movement causing sharp or radiating joint pain.",
+    ),
+}
+
+EXERCISE_TAG_ALIASES = {
+    "weight_loss": "weight_management",
+    "fat_burning": "weight_management",
+    "metabolism": "weight_management",
+    "digestion": "gut_health",
+    "bloating": "gut_health",
+    "ibs": "gut_health",
+    "constipation": "gut_health",
+    "acidity": "gut_health",
+    "pcos": "hormonal_balance",
+    "pcod": "hormonal_balance",
+    "liver_health": "detox",
+    "sleep": "sleep_support",
+    "anxiety": "stress",
+    "focus": "stress",
+    "anemia": "energy",
+    "ldl": "heart_health",
+    "allergy": "immunity",
+    "respiratory": "immunity",
 }
 
 
@@ -105,7 +158,8 @@ def build_exercises_and_regimen(
         seen = set()
         for tag in tags:
             norm = tag.strip().lower().replace(" ", "_")
-            ex = EXERCISE_PLAYBOOK.get(norm)
+            mapped_key = EXERCISE_TAG_ALIASES.get(norm, norm)
+            ex = EXERCISE_PLAYBOOK.get(mapped_key)
             if ex and ex.name not in seen:
                 seen.add(ex.name)
                 exercises.append(ex)

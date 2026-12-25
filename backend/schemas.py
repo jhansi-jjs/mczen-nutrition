@@ -204,6 +204,7 @@ class PharmacyProductBase(BaseModel):
     drug_class: Optional[str] = None
     category: Optional[str] = None
     prescription_required: bool = False
+    source_database: Optional[str] = None
     description: Optional[str] = None
     active_ingredients: Optional[str] = None
     why_to_use: Optional[str] = None

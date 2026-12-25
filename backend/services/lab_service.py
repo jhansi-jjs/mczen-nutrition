@@ -4,12 +4,12 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from core.ai import get_embedding
-from models import PatientProfile
+from models import PatientProfile, PharmacyProduct, Product
 from schemas import BiomarkerItem, DailyRegimenStep, ExerciseRecommendation, SupplementSuggestion
 from services.exercise_service import build_exercises_and_regimen
 from services.llm_router import analyze_image_with_vision, generate_chat_completion
 from services.safety_service import evaluate_product_safety
-from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
+from services.vector_service import rank_by_goals_and_similarity, search_food_guidance
 
 
 BIOMARKER_TAG_RULES: Dict[str, Dict[str, object]] = {
@@ -216,7 +216,14 @@ def build_supportive_recommendations(
 
     # 2. Dynamic Company Catalog Supplements (screened against safety & oncology context)
     oncology_ctx = " ".join(risk_flags) if triage_level == "URGENT_DOCTOR_REQUIRED" else None
-    product_hits = search_products(db, q_vec, limit=3)
+    all_products = db.query(Product).all()
+    product_hits = rank_by_goals_and_similarity(
+        all_products,
+        recommended_tags,
+        q_vec,
+        limit=4,
+        text_fields_fn=lambda p: f"{p.health_tags or ''} {p.category or ''} {p.benefits or ''} {p.why_to_use or ''}",
+    )
     company_supplements: List[SupplementSuggestion] = []
     for prod, score in product_hits:
         alert = evaluate_product_safety(prod, profile, oncology_context=oncology_ctx)
@@ -227,7 +234,7 @@ def build_supportive_recommendations(
                 prescription_required=False,
                 active_ingredients=prod.ingredients,
                 why_to_use=prod.why_to_use or prod.benefits,
-                rationale=f"Company Catalog match ({prod.category or 'formulation'}, {round(score * 100)}% relevance)",
+                rationale=f"Company Catalog match ({prod.category or 'formulation'}, score {score})",
                 dosage_or_note=prod.usage or prod.dosage or "As directed by healthcare practitioner",
                 safety_status=alert.severity,
                 safety_note=alert.reason,
@@ -235,7 +242,14 @@ def build_supportive_recommendations(
         )
 
     # 3. Dynamic Pharmacy Medicines & OTC Supplements from PharmacyProduct DB
-    pharm_hits = search_pharmacy_products(db, q_vec, limit=3)
+    all_pharmacy = db.query(PharmacyProduct).all()
+    pharm_hits = rank_by_goals_and_similarity(
+        all_pharmacy,
+        recommended_tags,
+        q_vec,
+        limit=4,
+        text_fields_fn=lambda pp: f"{pp.health_tags or ''} {pp.category or ''} {pp.drug_class or ''} {pp.why_to_use or ''}",
+    )
     pharmacy_options: List[SupplementSuggestion] = []
     for pp, score in pharm_hits:
         src_type = "PHARMACY_RX" if pp.prescription_required else "PHARMACY_OTC"
@@ -245,6 +259,7 @@ def build_supportive_recommendations(
             if pp.prescription_required
             else (pp.warnings or "Verify dosing with pharmacist or physician.")
         )
+        src_label = f" • {pp.source_database}" if pp.source_database else ""
         pharmacy_options.append(
             SupplementSuggestion(
                 name=pp.name,
@@ -252,7 +267,7 @@ def build_supportive_recommendations(
                 prescription_required=bool(pp.prescription_required),
                 active_ingredients=pp.active_ingredients,
                 why_to_use=pp.why_to_use or pp.description,
-                rationale=f"{pp.drug_class or 'Pharmacy Option'} ({round(score * 100)}% relevance)",
+                rationale=f"{pp.drug_class or 'Pharmacy Option'} (score {score}{src_label})",
                 dosage_or_note=pp.typical_regimen or "Verify dosing with pharmacist or physician",
                 safety_status=safety_status,
                 safety_note=safety_note.strip(),

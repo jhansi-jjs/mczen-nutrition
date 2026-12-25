@@ -22,15 +22,20 @@ def test_zero_pricing_policy_across_catalog_endpoints(client):
         assert forbidden.isdisjoint(set(p.keys()))
         assert p.get("description")
         assert p.get("why_to_use")
+        if p["name"] == "Hale.O":
+            assert "Chromium (35 mcg)" in (p.get("ingredients") or "")
+        if p["name"] == "Lean Pro":
+            assert "Chromium (25 mcg)" in (p.get("ingredients") or "")
 
     res_pharm = client.get("/pharmacy-products")
     assert res_pharm.status_code == 200
     pharm = res_pharm.json()
-    assert len(pharm) == 12
+    assert len(pharm) == 30
     for pp in pharm:
         assert forbidden.isdisjoint(set(pp.keys()))
         assert pp.get("active_ingredients")
         assert pp.get("why_to_use")
+        assert pp.get("source_database")
 
     res_food = client.get("/food-guidance")
     assert res_food.status_code == 200
@@ -190,3 +195,39 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     audit_res = client.get("/admin/audit-logs", headers=a_headers)
     assert audit_res.status_code == 200
     assert len(audit_res.json()) > 0
+
+
+def test_care_plan_multi_problem_differentiation(client):
+    headers = register_and_login(client, "multi_prob@test.com", "StrongPass123!", "PATIENT")
+
+    # Plan A: gut + skin/hair + detox + heart + weight loss (regression for screenshot bug)
+    res_a = client.post(
+        "/care-plans/generate",
+        headers=headers,
+        json={"health_goals": ["gut_health", "skin_hair", "detox", "heart_health", "weight_loss"]},
+    )
+    assert res_a.status_code == 201
+    plan_a = res_a.json()
+    assert "+1 more" in plan_a["title"]
+    comp_names_a = [item["product_name"] for item in plan_a["regimen"]]
+    pharm_names_a = [item["product_name"] for item in plan_a["pharmacy_regimen"]]
+    assert comp_names_a[0] == "Hale.O"
+    assert "Weizap" in comp_names_a
+    assert "Abdo Health" in comp_names_a
+    assert any(n in pharm_names_a for n in ["Lactulose Solution", "Milk Thistle Extract (Silymarin)", "Curcumin / Turmeric Phytosome"])
+    assert any(n in pharm_names_a for n in ["Biotin (Vitamin B7) High-Potency", "Minoxidil Topical Solution", "Hydrocortisone 1% Cream"])
+
+    # Plan B: completely distinct problems -> distinct company + pharmacy set
+    res_b = client.post(
+        "/care-plans/generate",
+        headers=headers,
+        json={"health_goals": ["pcos", "pain_inflammation", "allergy"]},
+    )
+    assert res_b.status_code == 201
+    plan_b = res_b.json()
+    comp_names_b = [item["product_name"] for item in plan_b["regimen"]]
+    pharm_names_b = [item["product_name"] for item in plan_b["pharmacy_regimen"]]
+    assert comp_names_b[0] == "Cysteb"
+    assert "Abdo Health" not in comp_names_b
+    assert set(pharm_names_a) != set(pharm_names_b)
+    assert any(n in pharm_names_b for n in ["Cetirizine Hydrochloride", "Ibuprofen", "Myo-Inositol + D-Chiro Inositol"])

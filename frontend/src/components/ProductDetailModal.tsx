@@ -70,6 +70,11 @@ export default function ProductDetailModal({ product, pharmacyItem, onClose }: P
                   : "Pharmacy OTC Supplement / Medicine"}
               </span>
             )}
+            {isPharmacy && pharmacyItem?.source_database && (
+              <span className="text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-300 font-semibold">
+                {pharmacyItem.source_database}
+              </span>
+            )}
           </div>
 
           {description && (

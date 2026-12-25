@@ -7,7 +7,7 @@ from schemas import RegimenItem
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
 from services.exercise_service import build_exercises_and_regimen
 from services.safety_service import evaluate_product_safety
-from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
+from services.vector_service import rank_by_goals_and_similarity, search_food_guidance
 
 
 def build_care_plan(
@@ -27,19 +27,20 @@ def build_care_plan(
     all_pharmacy = db.query(PharmacyProduct).all()
     all_food = db.query(FoodGuidance).all()
 
-    matched_products: List[Product] = []
-    for p in all_products:
-        tags_blob = f"{p.health_tags or ''} {p.category or ''} {p.benefits or ''}".lower()
-        if any(g in tags_blob or g.replace("_", " ") in tags_blob for g in normalized_goals):
-            matched_products.append(p)
-
-    if not matched_products:
-        matched_products = [p for p, _ in search_products(db, q_vec, limit=3)]
+    company_limit = min(6, max(4, len(normalized_goals)))
+    ranked_products = rank_by_goals_and_similarity(
+        all_products,
+        normalized_goals,
+        q_vec,
+        limit=company_limit,
+        text_fields_fn=lambda p: f"{p.health_tags or ''} {p.category or ''} {p.benefits or ''} {p.why_to_use or ''}",
+    )
+    matched_products: List[Product] = [p for p, _ in ranked_products]
 
     slots = ["Morning (After Breakfast)", "Afternoon (With Lunch)", "Evening / Bedtime"]
     regimen: List[RegimenItem] = []
 
-    for idx, prod in enumerate(matched_products[:4]):
+    for idx, prod in enumerate(matched_products):
         safety = evaluate_product_safety(prod, profile)
         dosage_text = prod.usage or prod.dosage or "As directed by healthcare practitioner"
         slot = slots[idx % len(slots)]
@@ -59,18 +60,20 @@ def build_care_plan(
             )
         )
 
-    # Match Pharmacy Medicines / OTC Supplements dynamically
-    matched_pharmacy: List[PharmacyProduct] = []
-    for pp in all_pharmacy:
-        tags_blob = f"{pp.health_tags or ''} {pp.category or ''} {pp.why_to_use or ''}".lower()
-        if any(g in tags_blob or g.replace("_", " ") in tags_blob for g in normalized_goals):
-            matched_pharmacy.append(pp)
-
-    if not matched_pharmacy:
-        matched_pharmacy = [pp for pp, _ in search_pharmacy_products(db, q_vec, limit=3)]
+    # Match Pharmacy Medicines / OTC Supplements dynamically across all added goals
+    pharmacy_limit = min(8, max(4, len(normalized_goals) + 1))
+    ranked_pharmacy = rank_by_goals_and_similarity(
+        all_pharmacy,
+        normalized_goals,
+        q_vec,
+        limit=pharmacy_limit,
+        text_fields_fn=lambda pp: f"{pp.health_tags or ''} {pp.category or ''} {pp.drug_class or ''} {pp.why_to_use or ''}",
+    )
+    matched_pharmacy: List[PharmacyProduct] = [pp for pp, _ in ranked_pharmacy]
 
     pharmacy_regimen: List[RegimenItem] = []
-    for pp in matched_pharmacy[:3]:
+    for pp in matched_pharmacy:
+        src_attribution = f" Source: {pp.source_database}." if pp.source_database else ""
         pharmacy_regimen.append(
             RegimenItem(
                 time_of_day="As Scheduled / With Meals",
@@ -80,7 +83,7 @@ def build_care_plan(
                 category=pp.drug_class or pp.category,
                 dosage=pp.typical_regimen or "Verify dosing with pharmacist or physician",
                 safety_status="CAUTION" if pp.prescription_required else "SAFE",
-                safety_note=pp.warnings,
+                safety_note=(pp.warnings or "") + src_attribution,
             )
         )
 

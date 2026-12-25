@@ -55,7 +55,9 @@ def generate_care_plan(
     profile = resolve_target_patient_profile(db, current_user, payload.patient_id)
     built = build_care_plan(db, payload.health_goals, profile)
 
-    title = payload.title or f"30-Day Clinical Plan ({', '.join(payload.health_goals[:2])})"
+    extra_count = max(0, len(payload.health_goals) - 4)
+    goal_summary = ", ".join(payload.health_goals[:4]) + (f" +{extra_count} more" if extra_count > 0 else "")
+    title = payload.title or f"30-Day Clinical Plan ({goal_summary})"
     is_clinician = current_user.role in CLINICIAN_ROLES
 
     plan = CarePlan(

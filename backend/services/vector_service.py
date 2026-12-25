@@ -57,3 +57,72 @@ def search_food_guidance(
     limit: int = 2,
 ) -> List[Tuple[FoodGuidance, float]]:
     return _search_model(db, FoodGuidance, query_embedding, limit)
+
+
+def rank_by_goals_and_similarity(
+    items: list,
+    normalized_goals: List[str],
+    query_embedding: List[float],
+    limit: int,
+    text_fields_fn,
+) -> list:
+    """
+    Ranks Product / PharmacyProduct items using greedy goal-coverage diversity
+    combined with exact tag overlap and vector cosine similarity.
+    Prevents low-ID items from crowding out items matching specific added problems.
+    """
+    if not items:
+        return []
+
+    goal_set = {g.strip().lower().replace(" ", "_") for g in normalized_goals if g.strip()}
+    precomputed = []
+    for item in items:
+        raw_tags = (getattr(item, "health_tags", None) or "").lower()
+        tag_tokens = {t.strip().replace(" ", "_") for t in raw_tags.split(",") if t.strip()}
+        exact_matches = {g for g in goal_set if g in tag_tokens or any(g in t for t in tag_tokens)}
+        blob = text_fields_fn(item).lower()
+        text_matches = {
+            g for g in goal_set if g not in exact_matches and (g in blob or g.replace("_", " ") in blob)
+        }
+        cos_sim = cosine_similarity(query_embedding, getattr(item, "embedding", None) or [])
+        precomputed.append(
+            {
+                "item": item,
+                "exact": exact_matches,
+                "text": text_matches,
+                "cos": cos_sim,
+            }
+        )
+
+    matched_pool = [c for c in precomputed if c["exact"] or c["text"]]
+    if not matched_pool:
+        precomputed.sort(key=lambda c: c["cos"], reverse=True)
+        return [(c["item"], c["cos"]) for c in precomputed[:limit]]
+
+    uncovered = set(goal_set)
+    selected = []
+    remaining = list(matched_pool)
+
+    while remaining and len(selected) < limit:
+        best_idx = 0
+        best_score = -1.0
+        for idx, cand in enumerate(remaining):
+            uncov_exact = len(cand["exact"] & uncovered)
+            uncov_text = len(cand["text"] & uncovered)
+            score = (
+                uncov_exact * 5.0
+                + len(cand["exact"]) * 2.5
+                + uncov_text * 1.5
+                + len(cand["text"]) * 0.75
+                + cand["cos"]
+            )
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+
+        chosen = remaining.pop(best_idx)
+        uncovered -= chosen["exact"] | chosen["text"]
+        selected.append((chosen["item"], round(best_score, 4)))
+
+    return selected
+

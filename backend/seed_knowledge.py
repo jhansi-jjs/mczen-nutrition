@@ -122,6 +122,7 @@ def ensure_seeded(db: Session, force_reseed: bool = False) -> dict:
                         drug_class=pp.get("drug_class"),
                         category=pp.get("category"),
                         prescription_required=bool(pp.get("prescription_required", False)),
+                        source_database=pp.get("source_database"),
                         description=pp.get("description"),
                         active_ingredients=pp.get("active_ingredients"),
                         why_to_use=pp.get("why_to_use"),

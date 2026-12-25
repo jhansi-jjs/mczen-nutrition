@@ -111,6 +111,7 @@ class PharmacyProduct(Base):
     drug_class = Column(String, nullable=True)
     category = Column(String, nullable=True)
     prescription_required = Column(Boolean, default=False)
+    source_database = Column(String, nullable=True)
     description = Column(Text, nullable=True)
     active_ingredients = Column(Text, nullable=True)
     why_to_use = Column(Text, nullable=True)

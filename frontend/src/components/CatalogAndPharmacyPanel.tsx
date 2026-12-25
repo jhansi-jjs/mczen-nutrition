@@ -51,7 +51,7 @@ export default function CatalogAndPharmacyPanel({
               Company Formulations &amp; Pharmacy Knowledge Databases
             </h2>
             <p className="text-xs text-slate-600">
-              Click any product or medicine to view full description, ingredients, why to use it, and regimen.
+              Company catalog + integrated U.S. FDA openFDA &amp; NIH DSLD pharmacy databases. Click any card for full ingredients &amp; regimen.
             </p>
           </div>
           <div className="flex gap-2">
@@ -139,6 +139,11 @@ export default function CatalogAndPharmacyPanel({
                   {pp.prescription_required ? "Rx Required" : "OTC"}
                 </span>
               </div>
+              {pp.source_database && (
+                <div className="text-[10px] font-bold text-[#0D7A5F] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-block">
+                  Source: {pp.source_database}
+                </div>
+              )}
               <p className="text-xs text-slate-700 line-clamp-2">{pp.why_to_use || pp.description}</p>
               <div className="text-[11px] font-bold text-[#0F2942] flex items-center gap-1">
                 View Active Ingredients &amp; Regimen <ChevronRight className="w-3.5 h-3.5" />

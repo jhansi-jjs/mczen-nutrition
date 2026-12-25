@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { CalendarCheck, Printer, Sparkles, CheckCircle2, ShieldAlert, Loader2, Pill, Dumbbell } from "lucide-react";
 import api from "@/lib/api";
-import { CarePlan, FoodGuidanceItem, Product } from "@/types/clinical";
+import { CarePlan, FoodGuidanceItem, PharmacyProduct, Product } from "@/types/clinical";
 
 interface Props {
   userRole: string;
@@ -23,14 +23,16 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
     setLoading(true);
     try {
       const planUrl = targetPatientId ? `/care-plans?patient_id=${targetPatientId}` : "/care-plans";
-      const [planRes, foodRes, prodRes] = await Promise.all([
+      const [planRes, foodRes, prodRes, pharmRes] = await Promise.all([
         api.get(planUrl),
         api.get("/food-guidance"),
         api.get("/products"),
+        api.get("/pharmacy-products"),
       ]);
       setPlans(planRes.data || []);
 
-      // Dynamically derive goal tags directly from DB FoodGuidance + Product health_tags
+      // Dynamically derive problem focus tags directly from FoodGuidance, Company Catalog & Pharmacy DB
+      const excludedLabCodes = new Set(["psa", "ca_125", "cea", "bi_rads", "hba1c", "tsh", "ldl", "vitamin_b12", "vitamin_d", "fasting_glucose", "hemoglobin", "oncology_screening"]);
       const tagSet = new Set<string>();
       (foodRes.data as FoodGuidanceItem[]).forEach((fg) => {
         if (fg.health_tag) tagSet.add(fg.health_tag.trim());
@@ -39,7 +41,15 @@ export default function CarePlanPanel({ userRole, targetPatientId }: Props) {
         if (p.health_tags) {
           p.health_tags.split(",").forEach((t) => {
             const clean = t.trim();
-            if (clean) tagSet.add(clean);
+            if (clean && !excludedLabCodes.has(clean)) tagSet.add(clean);
+          });
+        }
+      });
+      (pharmRes.data as PharmacyProduct[]).forEach((pp) => {
+        if (pp.health_tags) {
+          pp.health_tags.split(",").forEach((t) => {
+            const clean = t.trim();
+            if (clean && !excludedLabCodes.has(clean)) tagSet.add(clean);
           });
         }
       });

@@ -91,6 +91,7 @@ export interface PharmacyProduct {
   drug_class?: string;
   category?: string;
   prescription_required: boolean;
+  source_database?: string;
   description?: string;
   active_ingredients?: string;
   why_to_use?: string;
