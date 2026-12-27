@@ -21,6 +21,10 @@ export default function PatientSafetyProfileForm({ profile, onUpdated }: Props) 
   const [conditions, setConditions] = useState("");
   const [pregnant, setPregnant] = useState(false);
   const [caffeineSensitive, setCaffeineSensitive] = useState(false);
+  const [skinType, setSkinType] = useState("");
+  const [skinConcerns, setSkinConcerns] = useState("");
+  const [hairConcerns, setHairConcerns] = useState("");
+  const [currentSupplements, setCurrentSupplements] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
 
@@ -40,6 +44,10 @@ export default function PatientSafetyProfileForm({ profile, onUpdated }: Props) 
     setConditions(profile.chronic_conditions || "");
     setPregnant(Boolean(profile.is_pregnant_or_nursing));
     setCaffeineSensitive(Boolean(profile.caffeine_sensitive));
+    setSkinType(profile.skin_type || "");
+    setSkinConcerns(profile.skin_concerns || "");
+    setHairConcerns(profile.hair_scalp_concerns || "");
+    setCurrentSupplements(profile.current_supplements || "");
   }, [profile]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -58,6 +66,10 @@ export default function PatientSafetyProfileForm({ profile, onUpdated }: Props) 
         chronic_conditions: conditions.trim(),
         is_pregnant_or_nursing: pregnant,
         caffeine_sensitive: caffeineSensitive,
+        skin_type: skinType.trim() || undefined,
+        skin_concerns: skinConcerns.trim(),
+        hair_scalp_concerns: hairConcerns.trim(),
+        current_supplements: currentSupplements.trim(),
       };
       const res = await api.put("/auth/me/profile", payload);
       onUpdated(res.data);
@@ -212,6 +224,60 @@ export default function PatientSafetyProfileForm({ profile, onUpdated }: Props) 
               placeholder="e.g. Hypothyroidism, Hypertension, CKD"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
             />
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-200 space-y-3">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#0F2942]">
+            Skin Health, Hair/Scalp &amp; Oral Supplement Profile
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Skin Type</label>
+              <select
+                value={skinType}
+                onChange={(e) => setSkinType(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+              >
+                <option value="">Select Skin Type</option>
+                <option value="Normal">Normal</option>
+                <option value="Dry">Dry</option>
+                <option value="Oily">Oily</option>
+                <option value="Combination">Combination</option>
+                <option value="Sensitive / Eczema-Prone">Sensitive / Eczema-Prone</option>
+                <option value="Oily / Acne-Prone">Oily / Acne-Prone</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Skin Concerns</label>
+              <input
+                type="text"
+                value={skinConcerns}
+                onChange={(e) => setSkinConcerns(e.target.value)}
+                placeholder="e.g. acne, pigmentation, dryness, sensitivity"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Hair &amp; Scalp Concerns</label>
+              <input
+                type="text"
+                value={hairConcerns}
+                onChange={(e) => setHairConcerns(e.target.value)}
+                placeholder="e.g. hair fall, dandruff, frizz, oily scalp"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Current Supplements / Tablets</label>
+              <input
+                type="text"
+                value={currentSupplements}
+                onChange={(e) => setCurrentSupplements(e.target.value)}
+                placeholder="e.g. Biotin 5000mcg, Iron 65mg, Vitamin D3, Omega-3"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+              />
+            </div>
           </div>
         </div>
 

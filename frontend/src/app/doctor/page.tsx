@@ -28,6 +28,7 @@ import {
   getPortalPathForRole,
 } from "@/types/clinical";
 import PortalNavbar, { PortalNavTab } from "@/components/PortalNavbar";
+import SkinHairProductCheckerPanel from "@/components/SkinHairProductCheckerPanel";
 
 type DoctorTab = "queue" | "chart" | "audit";
 
@@ -232,8 +233,15 @@ export default function DoctorPortalPage() {
                       </div>
                       <div className="text-xs text-slate-600">
                         <strong>Medications:</strong> {patient.current_medications || "None"} •{" "}
-                        <strong>Allergies:</strong> {patient.allergies || "None"}
+                        <strong>Allergies:</strong> {patient.allergies || "None"} •{" "}
+                        <strong>Supplements:</strong> {patient.current_supplements || "None"}
                       </div>
+                      {(patient.skin_type || patient.skin_concerns || patient.hair_scalp_concerns) && (
+                        <div className="text-xs text-slate-600">
+                          <strong>Skin ({patient.skin_type || "Unset"}):</strong> {patient.skin_concerns || "None"} •{" "}
+                          <strong>Hair/Scalp:</strong> {patient.hair_scalp_concerns || "None"}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -290,6 +298,19 @@ export default function DoctorPortalPage() {
                           {it.dosage}
                         </div>
                       ))}
+                      {plan.skin_hair_routine && plan.skin_hair_routine.length > 0 && (
+                        <div className="mt-2 pt-2 border-t border-slate-300">
+                          <div className="font-bold text-emerald-900 mb-1">AM/PM Skin, Hair &amp; Supplement Routine</div>
+                          {plan.skin_hair_routine.map((sr, i) => (
+                            <div key={i} className="py-0.5 text-[11px]">
+                              <strong>[{sr.slot}]</strong> {sr.brand} {sr.product_name}{" "}
+                              <span className={sr.safety_status === "CONTRAINDICATED" ? "text-red-700 font-bold" : "text-slate-600"}>
+                                ({sr.safety_status})
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                       <label className="block font-bold text-[#0F2942]">Edit Plan Title (Optional)</label>
@@ -376,8 +397,13 @@ export default function DoctorPortalPage() {
                         <strong>Pregnant:</strong> {selectedChart.profile.is_pregnant_or_nursing ? "YES" : "No"}
                       </div>
                     </div>
-                    <div className="text-xs text-slate-700">
-                      <strong>Active Medications:</strong> {selectedChart.profile.current_medications || "None recorded"}
+                    <div className="text-xs text-slate-700 space-y-1">
+                      <div><strong>Active Medications:</strong> {selectedChart.profile.current_medications || "None recorded"}</div>
+                      <div><strong>Current Oral Supplements / Tablets:</strong> {selectedChart.profile.current_supplements || "None recorded"}</div>
+                      <div>
+                        <strong>Skin ({selectedChart.profile.skin_type || "Unset"}):</strong> {selectedChart.profile.skin_concerns || "None"} •{" "}
+                        <strong>Hair/Scalp:</strong> {selectedChart.profile.hair_scalp_concerns || "None"}
+                      </div>
                     </div>
                     {selectedChart.safety_alerts.length > 0 && (
                       <div className="p-3 rounded-xl bg-red-50 border border-red-200 space-y-1 text-xs text-red-950">
@@ -418,6 +444,12 @@ export default function DoctorPortalPage() {
                       ))
                     )}
                   </div>
+
+                  <SkinHairProductCheckerPanel
+                    patientId={selectedChart.profile.id}
+                    title={`Dermocosmetics, Haircare & Supplement Safety Screen (${selectedChart.profile.full_name})`}
+                    compact
+                  />
 
                   <form onSubmit={handleSaveNote} className="clinical-card p-5 rounded-2xl space-y-3">
                     <h4 className="font-bold text-sm text-[#0F2942] flex items-center gap-2">

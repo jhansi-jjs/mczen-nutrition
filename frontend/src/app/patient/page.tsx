@@ -17,6 +17,7 @@ import {
   Pill,
   UserCheck,
   BookOpen,
+  Sparkles,
 } from "lucide-react";
 import api from "@/lib/api";
 import {
@@ -37,9 +38,10 @@ import LabAnalyzerPanel from "@/components/LabAnalyzerPanel";
 import PatientSafetyProfileForm from "@/components/PatientSafetyProfileForm";
 import PatientCarePlanTracker from "@/components/PatientCarePlanTracker";
 import CatalogAndPharmacyPanel from "@/components/CatalogAndPharmacyPanel";
+import SkinHairProductCheckerPanel from "@/components/SkinHairProductCheckerPanel";
 import ProductDetailModal from "@/components/ProductDetailModal";
 
-type PatientTab = "chat" | "profile" | "dosha" | "labs" | "care_plan" | "catalog";
+type PatientTab = "chat" | "profile" | "dosha" | "labs" | "care_plan" | "skin_hair" | "catalog";
 
 const WELCOME_MSG: ChatMessage = {
   id: "welcome",
@@ -202,6 +204,7 @@ export default function PatientPortalPage() {
     { id: "dosha", label: "12-Domain Prakriti", icon: <Activity className="w-3.5 h-3.5" /> },
     { id: "labs", label: "Lab OCR & Triage", icon: <Microscope className="w-3.5 h-3.5" /> },
     { id: "care_plan", label: "30-Day Care Plan", icon: <CalendarCheck className="w-3.5 h-3.5" /> },
+    { id: "skin_hair", label: "Skin, Hair & Supplements", icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: "catalog", label: "Formulations & Pharmacy", icon: <Pill className="w-3.5 h-3.5" /> },
   ];
 
@@ -374,6 +377,8 @@ export default function PatientPortalPage() {
 
           {activeTab === "care_plan" && <PatientCarePlanTracker />}
 
+          {activeTab === "skin_hair" && <SkinHairProductCheckerPanel />}
+
           {activeTab === "catalog" && (
             <CatalogAndPharmacyPanel
               products={products}
@@ -402,6 +407,8 @@ export default function PatientPortalPage() {
                 <div><strong>Caffeine Sensitive:</strong> {profile?.caffeine_sensitive ? "Yes (Blocked)" : "No"}</div>
                 <div><strong>Allergens:</strong> {profile?.allergies || "None recorded"}</div>
                 <div><strong>Medications:</strong> {profile?.current_medications || "None recorded"}</div>
+                <div><strong>Skin Type:</strong> {profile?.skin_type || "Not set"}</div>
+                <div><strong>Supplements:</strong> {profile?.current_supplements || "None recorded"}</div>
               </div>
               <button
                 onClick={() => setActiveTab("profile")}

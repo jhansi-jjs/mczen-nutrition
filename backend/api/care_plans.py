@@ -20,6 +20,7 @@ from schemas import (
     CarePlanSpecialistCustomizeRequest,
     ExerciseRecommendation,
     RegimenItem,
+    SkinHairRoutineItem,
 )
 from services.audit_service import log_audit
 from services.care_plan_service import build_care_plan
@@ -39,6 +40,10 @@ def _serialize_plan(plan: CarePlan) -> CarePlanResponse:
         ExerciseRecommendation(**e)
         for e in (json.loads(plan.recommended_exercises_json) if plan.recommended_exercises_json else [])
     ]
+    skin_hair_routine = [
+        SkinHairRoutineItem(**s)
+        for s in (json.loads(plan.skin_hair_routine_json) if plan.skin_hair_routine_json else [])
+    ]
     progress = json.loads(plan.progress_json) if plan.progress_json else {"completed_days": [], "checked_tasks": {}, "reminders_enabled": True}
     return CarePlanResponse(
         id=plan.id,
@@ -54,6 +59,7 @@ def _serialize_plan(plan: CarePlan) -> CarePlanResponse:
         specialist_notes=plan.specialist_notes,
         doctor_review_notes=plan.doctor_review_notes,
         seasonal_regimen=plan.seasonal_regimen,
+        skin_hair_routine=skin_hair_routine,
         progress=progress,
         created_at=plan.created_at,
         approved_at=plan.approved_at,
@@ -85,6 +91,7 @@ def generate_care_plan(
         pharmacy_regimen_json=json.dumps(built["pharmacy_regimen"]),
         dietary_plan_json=json.dumps(built["dietary_plan"]),
         recommended_exercises_json=json.dumps(built["recommended_exercises"]),
+        skin_hair_routine_json=json.dumps(built.get("skin_hair_routine", [])),
         lifestyle_notes=str(built["lifestyle_notes"]),
         approved_at=datetime.now(timezone.utc) if is_doctor else None,
     )
@@ -148,6 +155,10 @@ def get_care_plan_review_queue(
                     "allergies": prof.allergies if prof else None,
                     "current_medications": prof.current_medications if prof else None,
                     "chronic_conditions": prof.chronic_conditions if prof else None,
+                    "skin_type": prof.skin_type if prof else None,
+                    "skin_concerns": prof.skin_concerns if prof else None,
+                    "hair_scalp_concerns": prof.hair_scalp_concerns if prof else None,
+                    "current_supplements": prof.current_supplements if prof else None,
                 },
                 "safety_risks": [r.model_dump() for r in risks],
                 "latest_lab_triage": latest_lab.triage_level if latest_lab else None,
@@ -175,6 +186,8 @@ def specialist_customize_care_plan(
         plan.dietary_plan_json = json.dumps(payload.dietary_plan)
     if payload.regimen is not None:
         plan.regimen_json = json.dumps([r.model_dump() for r in payload.regimen])
+    if payload.skin_hair_routine is not None:
+        plan.skin_hair_routine_json = json.dumps([r.model_dump() for r in payload.skin_hair_routine])
     if plan.status == "DRAFT":
         plan.status = "SPECIALIST_REVIEWED"
 
@@ -200,6 +213,8 @@ def doctor_review_care_plan(
         plan.title = payload.title
     if payload.regimen is not None:
         plan.regimen_json = json.dumps([r.model_dump() for r in payload.regimen])
+    if payload.skin_hair_routine is not None:
+        plan.skin_hair_routine_json = json.dumps([r.model_dump() for r in payload.skin_hair_routine])
     if payload.pharmacy_regimen is not None:
         plan.pharmacy_regimen_json = json.dumps([r.model_dump() for r in payload.pharmacy_regimen])
     if payload.lifestyle_notes is not None:

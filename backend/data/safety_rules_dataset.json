@@ -494,6 +494,116 @@
       "severity": "CAUTION",
       "clinical_rationale": "PSA MASKING HAZARD: Self-treating urinary symptoms with Saw Palmetto before a urology exam can lower/mask PSA or delay prostate malignancy workup.",
       "alternative_suggestion": "Get baseline urology PSA + DRE evaluation before starting prostate supplements."
+    },
+    {
+      "rule_code": "PREG_RETINOID_TOPICAL",
+      "rule_category": "PREGNANCY_LACTATION",
+      "trigger_keyword": "pregnant",
+      "substance_pattern": "retinol,retinoid,retinaldehyde,tretinoin,adapalene,tazarotene,granactive retinoid",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CONTRAINDICATED",
+      "clinical_rationale": "TOPICAL RETINOID CONTRAINDICATION: Retinol, Tretinoin, Adapalene, and Retinoids carry systemic retinoid teratogenicity caution during pregnancy and breastfeeding.",
+      "alternative_suggestion": "Switch to Pregnancy-Safe Azelaic Acid 10%, Niacinamide 5%, Hyaluronic Acid, Cetaphil/Simple Gentle Cleanser, and Mineral SPF 50."
+    },
+    {
+      "rule_code": "PREG_HYDROQUINONE",
+      "rule_category": "PREGNANCY_LACTATION",
+      "trigger_keyword": "pregnant",
+      "substance_pattern": "hydroquinone,kojic high,arbutin high",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CONTRAINDICATED",
+      "clinical_rationale": "HYDROQUINONE CONTRAINDICATION: Hydroquinone exhibits 35-45% systemic dermal absorption and is contraindicated during pregnancy and lactation.",
+      "alternative_suggestion": "Use Azelaic Acid 10%, gentle Vitamin C (10%), Niacinamide barrier serum, and Zinc/Titanium Mineral Sunscreen for pregnancy melasma."
+    },
+    {
+      "rule_code": "PREG_HIGH_SALICYLIC_BHA",
+      "rule_category": "PREGNANCY_LACTATION",
+      "trigger_keyword": "pregnant",
+      "substance_pattern": "salicylic acid,bha,glycolic peel,aha/bha peel",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CONTRAINDICATED",
+      "clinical_rationale": "BHA / CHEMICAL PEEL CONTRAINDICATION: Leave-on Salicylic Acid (2% BHA) and strong AHA/BHA peels are contraindicated in pregnancy; gentle barrier care is preferred.",
+      "alternative_suggestion": "Use Cetaphil Gentle Cleanser, Simple Refreshing Facial Wash, Azelaic Acid 10%, and fragrance-free Ceramide barrier cream."
+    },
+    {
+      "rule_code": "PREG_MINOXIDIL_HAIR",
+      "rule_category": "PREGNANCY_LACTATION",
+      "trigger_keyword": "pregnant",
+      "substance_pattern": "minoxidil,finasteride,dutasteride,hair growth active",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CONTRAINDICATED",
+      "clinical_rationale": "SCALP ACTIVE CONTRAINDICATION: Minoxidil and 5-alpha reductase blockers are contraindicated in pregnancy and breastfeeding due to fetal vascular/teratogenic risks.",
+      "alternative_suggestion": "Pause Minoxidil until after lactation; use Sebamed Anti-Hairloss/Cetaphil gentle care and OB-cleared prenatal iron + protein optimization."
+    },
+    {
+      "rule_code": "PED_RETINOIDS_ACIDS_MINOXIDIL",
+      "rule_category": "PEDIATRIC_AGE",
+      "trigger_keyword": "pediatric",
+      "substance_pattern": "retinol,tretinoin,adapalene,hydroquinone,glycolic acid,salicylic acid,minoxidil,finasteride,biotin 5000,biotin 10000,collagen peptide adult",
+      "min_age": 0,
+      "max_age": 17,
+      "severity": "CONTRAINDICATED",
+      "clinical_rationale": "PEDIATRIC DERM/SUPPLEMENT RESTRICTION: Adult-strength retinoids, AHA/BHA peels, hydroquinone, minoxidil, and adult megadose hair tablets are unsafe under age 18 without dermatologist supervision.",
+      "alternative_suggestion": "Use gentle fragrance-free pediatric cleansers (Cetaphil Gentle/Baby, Simple, Sebamed), zinc mineral sunscreen, and weight-appropriate pediatric Vitamin D3."
+    },
+    {
+      "rule_code": "SKIN_SENSITIVE_FRAGRANCE",
+      "rule_category": "ALLERGEN",
+      "trigger_keyword": "sensitive,eczema,rosacea,atopic,vata",
+      "substance_pattern": "fragrance,parfum,essential oil,lavender oil,tea tree oil,rosemary oil,peppermint oil,citrus oil,denatured alcohol",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CAUTION",
+      "clinical_rationale": "SENSITIVE SKIN / ECZEMA TRIGGER: Added fragrance, essential oils, and drying alcohol frequently disrupt the skin barrier and provoke contact dermatitis.",
+      "alternative_suggestion": "Select fragrance-free pharmacy dermocosmetics (Cetaphil, CeraVe, Simple, Bioderma Atoderm, Sebamed, Minimalist Barrier Repair)."
+    },
+    {
+      "rule_code": "DRUG_BIOTIN_LAB_INTERFERENCE",
+      "rule_category": "HERB_DRUG_INTERACTION",
+      "trigger_keyword": "levothyroxine,thyroid,hypothyroid,tsh,troponin,lab test",
+      "substance_pattern": "biotin,hair skin nail,hair vitamin,biotin 5000,biotin 10000",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CAUTION",
+      "clinical_rationale": "BIOTIN LAB ASSAY INTERFERENCE: High-dose Biotin (>=2,500-10,000 mcg) causes false-low TSH and falsely altered Troponin readings on diagnostic lab panels.",
+      "alternative_suggestion": "Hold high-dose Biotin for 72 hours before any thyroid (TSH) or cardiac blood work and disclose supplementation to the clinician."
+    },
+    {
+      "rule_code": "DRUG_LEVOTHYROXINE_MINERAL_SPACING",
+      "rule_category": "HERB_DRUG_INTERACTION",
+      "trigger_keyword": "levothyroxine,thyroid,hypothyroid,thyronorm,eltroxin,synthroid",
+      "substance_pattern": "iron,ferrous,calcium,calcium carbonate,magnesium,multivitamin,zinc",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CAUTION",
+      "clinical_rationale": "THYROID ABSORPTION BLOCKADE: Oral Iron, Calcium, Zinc, and Magnesium bind Levothyroxine in the gut and cut thyroid absorption by up to 40%.",
+      "alternative_suggestion": "Take Levothyroxine alone on an empty stomach, and separate Iron, Calcium, or Multivitamin tablets by at least 4 hours."
+    },
+    {
+      "rule_code": "SKIN_LAYERING_RETINOL_EXFOLIANTS",
+      "rule_category": "SKIN_LAYERING",
+      "trigger_keyword": "skin,acne,pigmentation,retinol,aha,bha",
+      "substance_pattern": "retinol + glycolic,retinol + salicylic,adapalene + salicylic,benzoyl peroxide + retinol",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CAUTION",
+      "clinical_rationale": "LAYERING CONFLICT ALERT: Combining Retinol/Retinoids directly with Glycolic/Salicylic Acid or Benzoyl Peroxide causes chemical barrier burn and deactivates retinoids.",
+      "alternative_suggestion": "Separate actives on alternating PM nights (exfoliating acid nights separate from retinoid nights) and buffer with Ceramide moisturizer."
+    },
+    {
+      "rule_code": "SUPP_HIGH_VIT_A_ZINC_UPPER_LIMIT",
+      "rule_category": "UPPER_LIMIT",
+      "trigger_keyword": "adult,supplement,acne,hair,skin",
+      "substance_pattern": "vitamin a megadose,zinc 50mg,high dose zinc,selenium megadose",
+      "min_age": null,
+      "max_age": null,
+      "severity": "CAUTION",
+      "clinical_rationale": "MICRONUTRIENT TOXICITY RISK: Excess Vitamin A risks liver/teratogenic toxicity, while chronic high-dose Zinc (>40 mg/day) induces copper deficiency anemia and paradoxical hair fall.",
+      "alternative_suggestion": "Verify baseline serum Ferritin, Vitamin D, B12, and Zinc first; stick to physiological maintenance doses unless clinician-prescribed."
     }
   ]
 }

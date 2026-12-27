@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from api.deps import get_current_active_user, resolve_target_patient_profile
 from core.ai import generate_clinical_answer, get_embedding
 from database import get_db
-from models import ChatMessage, ChatSession, User
+from models import ChatMessage, ChatSession, LabReport, User
 from schemas import (
     ChatMessageResponse,
     ChatSessionCreate,
@@ -18,12 +18,17 @@ from schemas import (
 )
 from services.audit_service import log_audit
 from services.exercise_service import EXERCISE_PLAYBOOK
-from services.safety_service import evaluate_query_safety_gate, screen_products_for_patient
+from services.safety_service import (
+    evaluate_query_safety_gate,
+    evaluate_skin_hair_item_safety,
+    screen_products_for_patient,
+)
 from services.vector_service import (
     search_food_guidance,
     search_foods,
     search_pharmacy_products,
     search_products,
+    search_skin_hair_supplements,
 )
 
 router = APIRouter(prefix="/rag", tags=["AI Knowledge Base"])
@@ -236,25 +241,39 @@ def ask_mczen_ai(
             detail="Assistant temporarily unavailable. Please try again in a moment.",
         )
 
-    # 2. Vector similarity search across Company Products, Pharmacy Formulations (210+), Foods KB (330+) & Food Guidance
+    # 2. Vector similarity search across Company Products, Pharmacy Formulations, Foods KB, Food Guidance & Skin/Hair/Supplements
     product_hits = search_products(db, query_embedding, limit=3)
     pharmacy_hits = search_pharmacy_products(db, query_embedding, limit=3)
+    skin_hair_hits = search_skin_hair_supplements(db, query_embedding, limit=3)
     food_item_hits = search_foods(db, query_embedding, limit=3)
     food_hits = search_food_guidance(db, query_embedding, limit=2)
 
-    if not product_hits and not pharmacy_hits and not food_hits and not food_item_hits:
+    if not product_hits and not pharmacy_hits and not skin_hair_hits and not food_hits and not food_item_hits:
         return RAGQueryResponse(
-            answer="I'm sorry, I could not find any Ayurvedic products, pharmacy references, or dietary guidelines in the knowledge base related to your query.",
+            answer="I'm sorry, I could not find any Ayurvedic products, dermocosmetics, supplements, or dietary guidelines in the knowledge base related to your query.",
             sources=[],
             safety_alerts=gate_alerts,
             session_id=session.id,
         )
 
-    # 3. Screen retrieved products against patient safety profile + relational SafetyRule table
+    # 3. Screen retrieved products & dermocosmetics/supplements against patient safety profile + relational SafetyRule table + Labs
     matched_products = [p for p, _ in product_hits]
+    patient_labs = (
+        db.query(LabReport)
+        .filter(LabReport.patient_id == target_profile.id)
+        .order_by(LabReport.created_at.desc())
+        .limit(5)
+        .all()
+        if target_profile is not None
+        else []
+    )
+    skin_hair_alerts = [
+        evaluate_skin_hair_item_safety(db, sh, target_profile, lab_reports=patient_labs)
+        for sh, _ in skin_hair_hits
+    ]
     safety_alerts = gate_alerts + screen_products_for_patient(
         matched_products, target_profile, oncology_context=request.query, db=db
-    )
+    ) + skin_hair_alerts
 
     # 4. Build grounded contexts & ranked sources
     contexts = []
@@ -351,6 +370,34 @@ def ask_mczen_ai(
                 name=f"Food KB: {f_item.name}",
                 source_type="food_item",
                 category=f_item.food_group,
+                relevance_score=score,
+            )
+        )
+
+    for sh, score in skin_hair_hits:
+        try:
+            actives_list = json.loads(sh.key_active_ingredients_json or "[]")
+        except Exception:
+            actives_list = []
+        grade_label = "Pharmacy / Dermocosmetic" if sh.is_pharmacy_grade else "Everyday Care / Supplement"
+        contexts.append(
+            {
+                "type": f"{grade_label} ({sh.category.title()} - {sh.sub_category or sh.form_factor or ''})",
+                "name": f"{sh.brand} {sh.product_name}",
+                "category": sh.sub_category or sh.category,
+                "description": f"Suitable for: {sh.suitable_for or 'General'}. Form: {sh.form_factor or 'Standard'}.",
+                "ingredients": ", ".join(actives_list),
+                "benefits": f"Targeted {sh.category} care aligned with patient skin/hair/nutrition profile.",
+                "dosage": f"Timing: {sh.usage_timing or 'AM/PM as directed'}",
+                "side_effects": sh.safety_notes or "Verify active sensitivities before layering.",
+            }
+        )
+        sources.append(
+            RAGProductSource(
+                id=sh.id,
+                name=f"{sh.brand} {sh.product_name}",
+                source_type="skin_hair_supplement",
+                category=f"{sh.category.title()} · {'Rx/Derm' if sh.is_pharmacy_grade else 'OT/Care'}",
                 relevance_score=score,
             )
         )

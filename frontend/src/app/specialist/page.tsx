@@ -25,8 +25,9 @@ import {
 } from "@/types/clinical";
 import PortalNavbar, { PortalNavTab } from "@/components/PortalNavbar";
 import ProductDetailModal from "@/components/ProductDetailModal";
+import SkinHairProductCheckerPanel from "@/components/SkinHairProductCheckerPanel";
 
-type SpecialistTab = "customizer" | "formulations" | "foods" | "rules";
+type SpecialistTab = "customizer" | "skin_hair" | "formulations" | "foods" | "rules";
 
 export default function SpecialistPortalPage() {
   const router = useRouter();
@@ -192,6 +193,7 @@ export default function SpecialistPortalPage() {
 
   const tabs: PortalNavTab[] = [
     { id: "customizer", label: `Prakriti & Seasonal Schedules (${queue.length})`, icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: "skin_hair", label: "Skin, Hair & Derm Brands", icon: <Leaf className="w-3.5 h-3.5" /> },
     { id: "formulations", label: `Formulations & Herbs (${pharmacyItems.length})`, icon: <Pill className="w-3.5 h-3.5" /> },
     { id: "foods", label: `Foods & Biomarker KB (${foods.length})`, icon: <Apple className="w-3.5 h-3.5" /> },
     { id: "rules", label: `Safety Rules (${safetyRules.length})`, icon: <ShieldAlert className="w-3.5 h-3.5" /> },
@@ -226,6 +228,8 @@ export default function SpecialistPortalPage() {
                     <div className="text-xs text-slate-600">
                       Dosha: <strong>{patient.dosha || "Unassessed"}</strong> • Meds:{" "}
                       {patient.current_medications || "None"} • Allergies: {patient.allergies || "None"}
+                      {patient.skin_type ? ` • Skin: ${patient.skin_type}` : ""}
+                      {patient.hair_scalp_concerns ? ` • Hair: ${patient.hair_scalp_concerns}` : ""}
                     </div>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-slate-100 text-xs font-bold">{plan.status}</span>
@@ -268,9 +272,27 @@ export default function SpecialistPortalPage() {
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {savingPlanId === plan.id ? "Saving..." : "Save Specialist Customization -> Ready for Doctor Review"}
                 </button>
+                {plan.skin_hair_routine && plan.skin_hair_routine.length > 0 && (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div className="font-bold text-[#0F2942] mb-1">Curated Topical &amp; Oral Routine ({plan.skin_hair_routine.length} steps):</div>
+                    <div className="flex flex-wrap gap-2">
+                      {plan.skin_hair_routine.map((sr, i) => (
+                        <span key={i} className="px-2 py-1 rounded-lg bg-white border border-slate-200">
+                          <strong>{sr.slot}:</strong> {sr.brand} {sr.product_name} ({sr.safety_status})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
+        )}
+
+        {activeTab === "skin_hair" && (
+          <SkinHairProductCheckerPanel
+            title="Specialist Dermocosmetics, Haircare, Pharmacy Brands & Oral Supplements Catalog"
+          />
         )}
 
         {activeTab === "formulations" && (

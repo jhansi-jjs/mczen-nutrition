@@ -20,7 +20,7 @@ from schemas import (
 )
 from services.audit_service import log_audit
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
-from services.safety_service import evaluate_query_safety_gate, screen_patient_clinical_risks
+from services.safety_service import _extract_lab_biomarker_flags, evaluate_query_safety_gate, screen_patient_clinical_risks
 
 router = APIRouter(prefix="/clinical", tags=["Clinician Workspace"])
 
@@ -94,11 +94,33 @@ def get_patient_clinical_chart(
     ]
 
     safety_alerts = screen_patient_clinical_risks(db, profile)
+    supp_blob = " ".join(
+        filter(None, [profile.current_supplements, profile.skin_concerns, profile.hair_scalp_concerns])
+    ).strip()
+    if supp_blob:
+        _, _, extra_alerts = evaluate_query_safety_gate(db, supp_blob, profile)
+        for ea in extra_alerts:
+            if not any(a.rule_code == ea.rule_code and a.product_name == ea.product_name for a in safety_alerts):
+                safety_alerts.append(ea)
+    has_labs, lab_markers = _extract_lab_biomarker_flags(labs)
+    if (profile.hair_scalp_concerns or "").lower() not in ("", "none") and not has_labs:
+        from schemas import SafetyAlert
+
+        safety_alerts.append(
+            SafetyAlert(
+                product_name="Hair-Fall Micronutrient Labs",
+                severity="CAUTION",
+                reason="Hair/scalp concerns reported without baseline lab panel (Ferritin, Vitamin D, B12, TSH). Screen before high-dose Biotin or hair supplements.",
+                rule_code="HAIR_LAB_PANEL_MISSING",
+                alternative_suggestion="Order serum Ferritin, 25-OH Vitamin D, Vitamin B12, and TSH.",
+            )
+        )
     log_audit(db, current_user, "CLINICAL_CHART_VIEWED", "patient_profile", str(patient_id))
 
     return {
         "profile": PatientProfileResponse.model_validate(profile),
         "safety_alerts": safety_alerts,
+        "hair_skin_biomarkers": lab_markers,
         "assessments": serialized_assessments,
         "lab_reports": [_serialize_lab(r) for r in labs],
         "care_plans": [_serialize_plan(p) for p in plans],

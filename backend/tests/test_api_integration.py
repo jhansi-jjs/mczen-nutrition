@@ -289,3 +289,80 @@ def test_care_plan_multi_problem_differentiation(client):
     assert "Abdo Health" not in comp_names_b
     assert len(pharm_names_b) >= 4
     assert set(pharm_names_a) != set(pharm_names_b)
+
+
+def test_skin_hair_supplements_catalog_safety_and_routine(client):
+    res = client.get("/skin-hair-supplements?limit=600")
+    assert res.status_code == 200
+    items = res.json()
+    assert len(items) >= 300
+    assert any(it["brand"] == "Cetaphil" for it in items)
+    assert any(it["brand"] == "Minimalist" for it in items)
+    assert any(it["category"] == "hair" for it in items)
+    assert any(it["category"] == "supplement" for it in items)
+    # Zero pricing policy verification
+    for sample in items[:15]:
+        assert "price" not in sample
+        assert "mrp" not in sample
+
+    brands_res = client.get("/skin-hair-supplements/brands")
+    assert brands_res.status_code == 200
+    assert len(brands_res.json()) >= 20
+
+    # Pregnant patient updates skin/hair/supplement fields & checks Retinol/Hydroquinone pre-LLM block
+    preg_headers = register_and_login(client, "preg_derm@test.com", "StrongPass123!", "PATIENT")
+    prof_upd = client.put(
+        "/auth/me/profile",
+        headers=preg_headers,
+        json={
+            "age": 29,
+            "gender": "Female",
+            "is_pregnant_or_nursing": True,
+            "skin_type": "Sensitive / Dry",
+            "skin_concerns": "Pregnancy melasma, redness",
+            "hair_scalp_concerns": "Dry scalp",
+            "current_supplements": "Folic Acid 400mcg",
+        },
+    )
+    assert prof_upd.status_code == 200
+    assert prof_upd.json()["skin_type"] == "Sensitive / Dry"
+
+    with patch("core.ai.generate_chat_completion", side_effect=AssertionError("LLM must NOT be invoked for CONTRAINDICATED derm gate!")):
+        rag_res = client.post(
+            "/rag/ask",
+            headers=preg_headers,
+            json={"query": "Can I use Retinol serum and Hydroquinone cream right now?"},
+        )
+    assert rag_res.status_code == 200
+    rag_body = rag_res.json()
+    assert rag_body["blocked_by_safety_gate"] is True
+    assert any(a["severity"] == "CONTRAINDICATED" for a in rag_body["safety_alerts"])
+
+    # Layering conflict check (Retinol + Glycolic + Salicylic) + pregnancy screen
+    retinol_items = [it for it in items if "retinol" in " ".join(it["key_active_ingredients"]).lower()]
+    assert len(retinol_items) > 0
+    check_res = client.post(
+        "/skin-hair-supplements/safety-check",
+        headers=preg_headers,
+        json={
+            "product_ids": [retinol_items[0]["id"]],
+            "query_text": "Retinol 0.5% + Glycolic Acid 8% + Biotin 5000mcg",
+        },
+    )
+    assert check_res.status_code == 200
+    chk = check_res.json()
+    assert chk["overall_status"] == "CONTRAINDICATED"
+    assert chk["blocked"] is True
+    assert any(a["rule_code"] == "SKIN_LAYERING_RETINOL_EXFOLIANTS" for a in chk["alerts"])
+
+    # Care plan generation produces pregnancy-safe skin_hair_routine (never picks CONTRAINDICATED)
+    cp_res = client.post(
+        "/care-plans/generate",
+        headers=preg_headers,
+        json={"health_goals": ["skin_hair", "gut_health"]},
+    )
+    assert cp_res.status_code == 201
+    cp_body = cp_res.json()
+    assert len(cp_body["skin_hair_routine"]) >= 3
+    for sr in cp_body["skin_hair_routine"]:
+        assert sr["safety_status"] != "CONTRAINDICATED"

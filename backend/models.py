@@ -60,6 +60,12 @@ class PatientProfile(Base):
     is_pregnant_or_nursing = Column(Boolean, default=False)
     caffeine_sensitive = Column(Boolean, default=False)
 
+    # Skin, Hair & Current Oral Supplement Attributes
+    skin_type = Column(String, nullable=True)
+    skin_concerns = Column(Text, nullable=True)
+    hair_scalp_concerns = Column(Text, nullable=True)
+    current_supplements = Column(Text, nullable=True)
+
     # Status metrics
     health_score = Column(Integer, nullable=True)
     stress_level = Column(String, nullable=True)
@@ -180,6 +186,29 @@ class SafetyRule(Base):
     is_active = Column(Boolean, default=True)
 
 
+class SkinHairSupplementProduct(Base):
+    """
+    Comprehensive Skin Health, Haircare, Dermocosmetics/Pharmacy Brands,
+    and Oral Supplements (Tablets/Capsules/Gummies) Catalog.
+    Zero-pricing policy enforced.
+    """
+    __tablename__ = "skin_hair_supplements"
+
+    id = Column(Integer, primary_key=True, index=True)
+    brand = Column(String, index=True, nullable=False)
+    product_name = Column(String, index=True, nullable=False)
+    category = Column(String, index=True, nullable=False)  # skin | hair | supplement
+    sub_category = Column(String, index=True, nullable=True)
+    is_pharmacy_grade = Column(Boolean, default=False, index=True)
+    form_factor = Column(String, nullable=True)
+    key_active_ingredients_json = Column(Text, nullable=False)
+    suitable_for = Column(Text, nullable=True)
+    safety_notes = Column(Text, nullable=True)
+    usage_timing = Column(String, nullable=True)
+
+    embedding = Column(EmbeddingVector(3072))
+
+
 class FoodGuidance(Base):
     """
     General Nutritional & Dietary Recommendations Knowledge Base.
@@ -293,6 +322,7 @@ class CarePlan(Base):
     specialist_notes = Column(Text, nullable=True)
     doctor_review_notes = Column(Text, nullable=True)
     seasonal_regimen = Column(Text, nullable=True)
+    skin_hair_routine_json = Column(Text, nullable=True)
     progress_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     approved_at = Column(DateTime(timezone=True), nullable=True)

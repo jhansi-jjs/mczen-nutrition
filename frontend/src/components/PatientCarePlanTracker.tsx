@@ -260,6 +260,61 @@ export default function PatientCarePlanTracker() {
                 </div>
               </div>
 
+              {plan.skin_hair_routine && plan.skin_hair_routine.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    Integrated AM/PM Skincare, Hair &amp; Oral Supplement Schedule
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {plan.skin_hair_routine.map((sr, idx) => {
+                      const skKey = `skin_hair_${idx}_${sr.product_name}`;
+                      const checked = Boolean(tasks[skKey]);
+                      return (
+                        <label
+                          key={skKey}
+                          className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                            checked ? "bg-emerald-50/70 border-emerald-300" : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleTask(plan, skKey)}
+                            className="mt-1 w-4 h-4 accent-[#0D7A5F]"
+                          />
+                          <div className="flex-1 text-xs space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-indigo-800">{sr.slot}</span>
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                                  sr.safety_status === "CONTRAINDICATED"
+                                    ? "bg-red-100 text-red-900"
+                                    : sr.safety_status === "CAUTION"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-emerald-100 text-emerald-900"
+                                }`}
+                              >
+                                {sr.safety_status}
+                              </span>
+                            </div>
+                            <div className={`font-bold text-slate-900 ${checked ? "line-through text-slate-500" : ""}`}>
+                              {sr.brand} — {sr.product_name}
+                            </div>
+                            {sr.key_active_ingredients && sr.key_active_ingredients.length > 0 && (
+                              <div className="text-[11px] text-emerald-800 font-medium">
+                                Actives: {sr.key_active_ingredients.join(", ")}
+                              </div>
+                            )}
+                            {sr.usage_timing && <div className="text-slate-700">Timing: {sr.usage_timing}</div>}
+                            {sr.safety_note && <div className="text-[11px] text-slate-500">{sr.safety_note}</div>}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {plan.recommended_exercises && plan.recommended_exercises.length > 0 && (
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">

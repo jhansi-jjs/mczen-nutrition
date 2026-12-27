@@ -216,8 +216,12 @@ def ensure_seeded(db: Session, force_reseed: bool = False, include_demo_users: b
                 seeded_rules += 1
         db.commit()
 
+    from seed_skin_hair_supplements import ensure_skin_hair_seeded
+
     if include_demo_users:
         seed_demo_accounts(db)
+
+    skin_hair_summary = ensure_skin_hair_seeded(db, force_reseed=force_reseed)
 
     summary = {
         "products": seeded_products or existing_products,
@@ -225,7 +229,15 @@ def ensure_seeded(db: Session, force_reseed: bool = False, include_demo_users: b
         "foods": seeded_foods or existing_foods,
         "food_guidance": seeded_guides or existing_food_guides,
         "safety_rules": seeded_rules or existing_rules,
-        "reseeded": bool(force_reseed or seeded_products or seeded_pharmacy or seeded_foods or seeded_rules),
+        "skin_hair_supplements": skin_hair_summary.get("skin_hair_supplements", 0),
+        "reseeded": bool(
+            force_reseed
+            or seeded_products
+            or seeded_pharmacy
+            or seeded_foods
+            or seeded_rules
+            or skin_hair_summary.get("newly_seeded", 0)
+        ),
     }
     logger.info("Knowledge base ready: %s", summary)
     return summary

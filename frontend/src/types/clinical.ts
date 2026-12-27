@@ -28,7 +28,7 @@ export interface SafetyGateResponse {
 export interface RAGProductSource {
   id: number;
   name: string;
-  source_type?: "product" | "pharmacy" | "food_guidance" | "food_item";
+  source_type?: "product" | "pharmacy" | "food_guidance" | "food_item" | "skin_hair_supplement";
   category?: string;
   relevance_score: number;
 }
@@ -75,8 +75,39 @@ export interface PatientProfile {
   chronic_conditions?: string | null;
   is_pregnant_or_nursing?: boolean;
   caffeine_sensitive?: boolean;
+  skin_type?: string | null;
+  skin_concerns?: string | null;
+  hair_scalp_concerns?: string | null;
+  current_supplements?: string | null;
   health_score?: number | null;
   stress_level?: string | null;
+}
+
+export interface SkinHairSupplementItem {
+  id: number;
+  brand: string;
+  product_name: string;
+  category: "skin" | "hair" | "supplement";
+  sub_category?: string | null;
+  is_pharmacy_grade: boolean;
+  form_factor?: string | null;
+  key_active_ingredients: string[];
+  suitable_for?: string | null;
+  safety_notes?: string | null;
+  usage_timing?: string | null;
+  safety_status?: "SAFE" | "CAUTION" | "CONTRAINDICATED" | null;
+  safety_reason?: string | null;
+}
+
+export interface SkinHairRoutineItem {
+  slot: string;
+  brand: string;
+  product_name: string;
+  form_factor?: string | null;
+  key_active_ingredients: string[];
+  usage_timing?: string | null;
+  safety_status: string;
+  safety_note?: string | null;
 }
 
 export interface UserProfile {
@@ -278,6 +309,7 @@ export interface CarePlan {
   specialist_notes?: string;
   doctor_review_notes?: string;
   seasonal_regimen?: string;
+  skin_hair_routine?: SkinHairRoutineItem[];
   progress?: CarePlanProgress;
   created_at?: string;
   approved_at?: string;

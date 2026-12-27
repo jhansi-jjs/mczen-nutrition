@@ -40,6 +40,10 @@ class PatientSafetyProfileUpdate(BaseModel):
     chronic_conditions: Optional[str] = None
     is_pregnant_or_nursing: Optional[bool] = None
     caffeine_sensitive: Optional[bool] = None
+    skin_type: Optional[str] = None
+    skin_concerns: Optional[str] = None
+    hair_scalp_concerns: Optional[str] = None
+    current_supplements: Optional[str] = None
 
 
 class PatientProfileResponse(BaseModel):
@@ -62,6 +66,10 @@ class PatientProfileResponse(BaseModel):
     chronic_conditions: Optional[str] = None
     is_pregnant_or_nursing: Optional[bool] = False
     caffeine_sensitive: Optional[bool] = False
+    skin_type: Optional[str] = None
+    skin_concerns: Optional[str] = None
+    hair_scalp_concerns: Optional[str] = None
+    current_supplements: Optional[str] = None
     health_score: Optional[int] = None
     stress_level: Optional[str] = None
 
@@ -314,6 +322,48 @@ class FoodGuidanceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class SkinHairSupplementBase(BaseModel):
+    brand: str
+    product_name: str
+    category: str  # skin | hair | supplement
+    sub_category: Optional[str] = None
+    is_pharmacy_grade: bool = False
+    form_factor: Optional[str] = None
+    key_active_ingredients: List[str] = []
+    suitable_for: Optional[str] = None
+    safety_notes: Optional[str] = None
+    usage_timing: Optional[str] = None
+
+
+class SkinHairSupplementCreate(SkinHairSupplementBase):
+    pass
+
+
+class SkinHairSupplementResponse(SkinHairSupplementBase):
+    id: int
+    safety_status: Optional[str] = None
+    safety_reason: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SkinHairSafetyCheckRequest(BaseModel):
+    patient_id: Optional[int] = None
+    product_ids: List[int] = []
+    query_text: Optional[str] = None
+
+
+class SkinHairRoutineItem(BaseModel):
+    slot: str  # AM Skincare | PM Skincare | Hair & Scalp | Oral Supplement
+    brand: str
+    product_name: str
+    form_factor: Optional[str] = None
+    key_active_ingredients: List[str] = []
+    usage_timing: Optional[str] = None
+    safety_status: str = "SAFE"
+    safety_note: Optional[str] = None
+
+
 # -----------------
 # DOSHA ASSESSMENT SCHEMAS
 # -----------------
@@ -462,6 +512,7 @@ class CarePlanResponse(BaseModel):
     specialist_notes: Optional[str] = None
     doctor_review_notes: Optional[str] = None
     seasonal_regimen: Optional[str] = None
+    skin_hair_routine: List[SkinHairRoutineItem] = []
     progress: Dict[str, Any] = {}
     created_at: Optional[datetime] = None
     approved_at: Optional[datetime] = None
@@ -473,6 +524,7 @@ class CarePlanReviewRequest(BaseModel):
     title: Optional[str] = None
     regimen: Optional[List[RegimenItem]] = None
     pharmacy_regimen: Optional[List[RegimenItem]] = None
+    skin_hair_routine: Optional[List[SkinHairRoutineItem]] = None
     lifestyle_notes: Optional[str] = None
 
 
@@ -481,6 +533,7 @@ class CarePlanSpecialistCustomizeRequest(BaseModel):
     specialist_notes: Optional[str] = None
     dietary_plan: Optional[Dict[str, List[str]]] = None
     regimen: Optional[List[RegimenItem]] = None
+    skin_hair_routine: Optional[List[SkinHairRoutineItem]] = None
 
 
 class CarePlanProgressUpdate(BaseModel):

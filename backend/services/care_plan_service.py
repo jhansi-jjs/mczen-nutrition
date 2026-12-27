@@ -1,13 +1,105 @@
+import json
 from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from core.ai import get_embedding
-from models import FoodGuidance, PatientProfile, PharmacyProduct, Product
-from schemas import RegimenItem
+from models import FoodGuidance, LabReport, PatientProfile, PharmacyProduct, Product, SkinHairSupplementProduct
+from schemas import RegimenItem, SkinHairRoutineItem
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
 from services.exercise_service import build_exercises_and_regimen
-from services.safety_service import evaluate_product_safety
+from services.safety_service import evaluate_product_safety, evaluate_skin_hair_item_safety
 from services.vector_service import rank_by_goals_and_similarity, search_food_guidance
+
+
+def _build_skin_hair_routine(
+    db: Session,
+    normalized_goals: List[str],
+    profile: Optional[PatientProfile],
+    patient_labs: Optional[List[LabReport]],
+) -> List[SkinHairRoutineItem]:
+    """
+    Constructs an AM/PM Skincare, Hair & Scalp, and Oral Supplement routine
+    from the verified 540+ SkinHairSupplementProduct database.
+    Respects pregnancy/lactation exclusions, pediatric restrictions, sensitive-skin fragrance blocks,
+    and Levothyroxine/Biotin timing warnings.
+    """
+    items = db.query(SkinHairSupplementProduct).all()
+    if not items:
+        return []
+
+    profile_hints = " ".join(
+        filter(
+            None,
+            [
+                " ".join(g.replace("_", " ") for g in normalized_goals),
+                profile.skin_type if profile else None,
+                profile.skin_concerns if profile else None,
+                profile.hair_scalp_concerns if profile else None,
+                profile.current_supplements if profile else None,
+                profile.dosha if profile else None,
+            ],
+        )
+    )
+    query_vec = get_embedding(profile_hints or "gentle skincare hair supplement", allow_offline_fallback=True)
+    ranked = rank_by_goals_and_similarity(
+        items,
+        normalized_goals,
+        query_vec,
+        limit=60,
+        text_fields_fn=lambda it: f"{it.brand} {it.product_name} {it.category} {it.sub_category or ''} {it.key_active_ingredients_json or ''} {it.suitable_for or ''}",
+    )
+
+    routine: List[SkinHairRoutineItem] = []
+    chosen_ids = set()
+
+    def _pick(cat: str, timing_keywords: tuple, fallback_slot: str):
+        # Prefer SAFE pharmacy-grade or gentle matches first; NEVER auto-select CONTRAINDICATED
+        caution_candidate = None
+        for it, _ in ranked:
+            if it.id in chosen_ids or it.category != cat:
+                continue
+            timing_lower = (it.usage_timing or "").lower()
+            sub_lower = (it.sub_category or "").lower()
+            if timing_keywords and not any(k in timing_lower or k in sub_lower for k in timing_keywords):
+                continue
+            alert = evaluate_skin_hair_item_safety(db, it, profile, lab_reports=patient_labs)
+            if alert.severity == "CONTRAINDICATED":
+                continue
+            try:
+                actives = json.loads(it.key_active_ingredients_json or "[]")
+            except Exception:
+                actives = []
+            entry = SkinHairRoutineItem(
+                slot=fallback_slot,
+                brand=it.brand,
+                product_name=it.product_name,
+                form_factor=it.form_factor,
+                key_active_ingredients=actives,
+                usage_timing=it.usage_timing,
+                safety_status=alert.severity,
+                safety_note=alert.reason,
+            )
+            if alert.severity == "SAFE":
+                chosen_ids.add(it.id)
+                return entry
+            if caution_candidate is None:
+                caution_candidate = (it.id, entry)
+        if caution_candidate is not None:
+            chosen_ids.add(caution_candidate[0])
+            return caution_candidate[1]
+        return None
+
+    am_cleanser = _pick("skin", ("cleanser", "sunscreen", "am"), "AM Skincare")
+    am_spf = _pick("skin", ("sunscreen", "spf"), "AM Skincare")
+    pm_care = _pick("skin", ("pm", "moisturizer", "serum", "cream"), "PM Skincare")
+    hair_care = _pick("hair", ("shampoo", "serum", "conditioner", "scalp"), "Hair & Scalp")
+    supp_care = _pick("supplement", ("with meals", "morning", "night", "vitamin", "biotin", "iron", "omega", "tablet"), "Oral Supplement")
+
+    for candidate in (am_cleanser, am_spf, pm_care, hair_care, supp_care):
+        if candidate is not None:
+            routine.append(candidate)
+
+    return routine
 
 
 def build_care_plan(
@@ -129,10 +221,22 @@ def build_care_plan(
     if profile and profile.dosha and profile.vata_percentage is not None:
         lifestyle_parts.insert(0, f"Constitutionally aligned for assessed {profile.dosha} Dosha balance.")
 
+    patient_labs = (
+        db.query(LabReport)
+        .filter(LabReport.patient_id == profile.id)
+        .order_by(LabReport.created_at.desc())
+        .limit(5)
+        .all()
+        if profile is not None
+        else []
+    )
+    skin_hair_routine = _build_skin_hair_routine(db, normalized_goals, profile, patient_labs)
+
     return {
         "goal_tags": normalized_goals,
         "regimen": [r.model_dump() for r in regimen],
         "pharmacy_regimen": [r.model_dump() for r in pharmacy_regimen],
+        "skin_hair_routine": [s.model_dump() for s in skin_hair_routine],
         "dietary_plan": {"foods_to_favor": favor_unique, "foods_to_limit": limit_unique},
         "recommended_exercises": [e.model_dump() for e in exercises],
         "lifestyle_notes": " ".join(lifestyle_parts),

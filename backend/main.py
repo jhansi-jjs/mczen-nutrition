@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from api import assessments, auth, care_plans, clinical, food, foods, labs, pharmacy, products, rag
+from api import assessments, auth, care_plans, clinical, food, foods, labs, pharmacy, products, rag, skin_hair
 from core.config import settings
 from core.exceptions import sqlalchemy_exception_handler, unhandled_exception_handler
 from core.logging import RequestContextMiddleware, logger
@@ -106,3 +106,4 @@ app.include_router(products.router)
 app.include_router(pharmacy.router)
 app.include_router(food.router)
 app.include_router(foods.router)
+app.include_router(skin_hair.router)
