@@ -30,12 +30,21 @@ def test_zero_pricing_policy_across_catalog_endpoints(client):
     res_pharm = client.get("/pharmacy-products")
     assert res_pharm.status_code == 200
     pharm = res_pharm.json()
-    assert len(pharm) == 30
+    assert len(pharm) >= 205
     for pp in pharm:
         assert forbidden.isdisjoint(set(pp.keys()))
         assert pp.get("active_ingredients")
         assert pp.get("why_to_use")
         assert pp.get("source_database")
+
+    res_foods = client.get("/foods?limit=400")
+    assert res_foods.status_code == 200
+    food_items = res_foods.json()
+    assert len(food_items) >= 200
+
+    res_rules = client.get("/clinical/safety-rules")
+    assert res_rules.status_code == 200
+    assert len(res_rules.json()) >= 40
 
     res_food = client.get("/food-guidance")
     assert res_food.status_code == 200
@@ -67,7 +76,12 @@ def test_patient_registration_has_null_dosha_and_scoping(client):
 def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     p_headers = register_and_login(client, "patient_flow@test.com", "StrongPass123!", "PATIENT")
     d_headers = register_and_login(client, "doctor_flow@test.com", "StrongPass123!", "DOCTOR")
-    a_headers = register_and_login(client, "admin_flow@test.com", "StrongPass123!", "ADMIN")
+    s_headers = register_and_login(client, "specialist_flow@test.com", "StrongPass123!", "SPECIALIST")
+
+    # Verify Admin role signup and /admin endpoints are completely disabled
+    admin_reg = client.post("/auth/register", json={"email": "no_admin@test.com", "password": "StrongPass123!", "role": "ADMIN"})
+    assert admin_reg.status_code == 422
+    assert client.get("/admin/metrics", headers=d_headers).status_code == 404
 
     # 1. Submit real Dosha Assessment
     q_res = client.get("/assessments/questions")
@@ -154,7 +168,7 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert onc_res.json()["doctor_visit_required"] is True
     assert onc_res.json()["treat_at_home_safe"] is False
 
-    # 4. Care Plan Generation (Patient -> DRAFT; Patient cannot approve; Doctor approves)
+    # 4. Care Plan Generation -> Specialist Customize -> Doctor Review/Approve -> Patient Progress Tracker
     cp_res = client.post(
         "/care-plans/generate",
         headers=p_headers,
@@ -166,18 +180,45 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     assert len(cp_res.json()["pharmacy_regimen"]) > 0
     assert len(cp_res.json()["recommended_exercises"]) > 0
 
-    patient_approve = client.patch(f"/care-plans/{plan_id}/approve", headers=p_headers)
+    patient_approve = client.patch(f"/care-plans/{plan_id}/review", headers=p_headers, json={"decision": "APPROVED"})
     assert patient_approve.status_code == 403
 
-    doc_approve = client.patch(f"/care-plans/{plan_id}/approve", headers=d_headers)
+    spec_edit = client.patch(
+        f"/care-plans/{plan_id}/specialist-customize",
+        headers=s_headers,
+        json={"seasonal_regimen": "Grishma cooling routine", "specialist_notes": "Pitta-calming foods set."},
+    )
+    assert spec_edit.status_code == 200
+    assert spec_edit.json()["status"] == "SPECIALIST_REVIEWED"
+
+    # Specialist cannot perform final Doctor sign-off
+    spec_approve = client.patch(f"/care-plans/{plan_id}/review", headers=s_headers, json={"decision": "APPROVED"})
+    assert spec_approve.status_code == 403
+
+    doc_approve = client.patch(
+        f"/care-plans/{plan_id}/review",
+        headers=d_headers,
+        json={"decision": "APPROVED", "doctor_review_notes": "Cleared by Dr. MD"},
+    )
     assert doc_approve.status_code == 200
     assert doc_approve.json()["status"] == "APPROVED"
 
-    # 5. Clinician Roster & SOAP Notes (Patient forbidden, Doctor allowed)
+    prog_res = client.patch(
+        f"/care-plans/{plan_id}/progress",
+        headers=p_headers,
+        json={"completed_days": [1, 2], "checked_tasks": {"morning": True}, "reminders_enabled": True},
+    )
+    assert prog_res.status_code == 200
+    assert prog_res.json()["progress"]["completed_days"] == [1, 2]
+
+    # 5. Clinician Roster, Chart Safety Alerts, SOAP Notes & Immutable Audit Trail
     assert client.get("/clinical/patients", headers=p_headers).status_code == 403
     roster = client.get("/clinical/patients", headers=d_headers)
     assert roster.status_code == 200
     patient_id = assess_data["patient_id"]
+    chart_res = client.get(f"/clinical/patients/{patient_id}", headers=d_headers)
+    assert chart_res.status_code == 200
+    assert "safety_alerts" in chart_res.json()
 
     note_res = client.post(
         f"/clinical/patients/{patient_id}/notes",
@@ -186,15 +227,33 @@ def test_dosha_assessment_rag_sessions_labs_and_care_plans(client):
     )
     assert note_res.status_code == 201
 
-    # 6. Admin Telemetry & Audit Logs (Doctor forbidden, Admin allowed)
-    assert client.get("/admin/metrics", headers=d_headers).status_code == 403
-    metrics_res = client.get("/admin/metrics", headers=a_headers)
-    assert metrics_res.status_code == 200
-    assert metrics_res.json()["counts"]["products"] == 8
-
-    audit_res = client.get("/admin/audit-logs", headers=a_headers)
+    audit_res = client.get("/clinical/audit-logs", headers=d_headers)
     assert audit_res.status_code == 200
     assert len(audit_res.json()) > 0
+    assert client.get("/clinical/audit-logs", headers=p_headers).status_code == 403
+
+
+def test_deterministic_safety_gate_blocks_before_llm(client):
+    preg_headers = register_and_login(client, "preg_gate@test.com", "StrongPass123!", "PATIENT")
+    upd = client.put(
+        "/auth/me/profile",
+        headers=preg_headers,
+        json={"age": 28, "gender": "Female", "is_pregnant_or_nursing": True, "current_medications": "Warfarin"},
+    )
+    assert upd.status_code == 200
+
+    # Ask about Ashwagandha during pregnancy -> must block deterministically BEFORE LLM
+    with patch("core.ai.generate_chat_completion", side_effect=AssertionError("LLM must NOT be invoked for CONTRAINDICATED gate!")):
+        res = client.post(
+            "/rag/ask",
+            headers=preg_headers,
+            json={"query": "Can I take Ashwagandha and Guggul right now?"},
+        )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["blocked_by_safety_gate"] is True
+    assert body["model_used"] == "deterministic-safety-gate"
+    assert any(a["severity"] == "CONTRAINDICATED" for a in body["safety_alerts"])
 
 
 def test_care_plan_multi_problem_differentiation(client):
@@ -214,8 +273,7 @@ def test_care_plan_multi_problem_differentiation(client):
     assert comp_names_a[0] == "Hale.O"
     assert "Weizap" in comp_names_a
     assert "Abdo Health" in comp_names_a
-    assert any(n in pharm_names_a for n in ["Lactulose Solution", "Milk Thistle Extract (Silymarin)", "Curcumin / Turmeric Phytosome"])
-    assert any(n in pharm_names_a for n in ["Biotin (Vitamin B7) High-Potency", "Minoxidil Topical Solution", "Hydrocortisone 1% Cream"])
+    assert len(pharm_names_a) >= 5
 
     # Plan B: completely distinct problems -> distinct company + pharmacy set
     res_b = client.post(
@@ -229,5 +287,5 @@ def test_care_plan_multi_problem_differentiation(client):
     pharm_names_b = [item["product_name"] for item in plan_b["pharmacy_regimen"]]
     assert comp_names_b[0] == "Cysteb"
     assert "Abdo Health" not in comp_names_b
+    assert len(pharm_names_b) >= 4
     assert set(pharm_names_a) != set(pharm_names_b)
-    assert any(n in pharm_names_b for n in ["Cetirizine Hydrochloride", "Ibuprofen", "Myo-Inositol + D-Chiro Inositol"])

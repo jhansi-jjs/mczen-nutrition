@@ -18,8 +18,13 @@ from schemas import (
 )
 from services.audit_service import log_audit
 from services.exercise_service import EXERCISE_PLAYBOOK
-from services.safety_service import screen_products_for_patient
-from services.vector_service import search_food_guidance, search_pharmacy_products, search_products
+from services.safety_service import evaluate_query_safety_gate, screen_products_for_patient
+from services.vector_service import (
+    search_food_guidance,
+    search_foods,
+    search_pharmacy_products,
+    search_products,
+)
 
 router = APIRouter(prefix="/rag", tags=["AI Knowledge Base"])
 
@@ -34,6 +39,7 @@ def _serialize_message(msg: ChatMessage) -> ChatMessageResponse:
         content=msg.content,
         sources=[RAGProductSource(**s) for s in sources],
         safety_alerts=[SafetyAlert(**a) for a in alerts],
+        blocked_by_safety_gate=any((a.get("severity") == "CONTRAINDICATED") for a in alerts) and msg.model_used == "deterministic-safety-gate",
         model_used=msg.model_used,
         latency_ms=msg.latency_ms,
         created_at=msg.created_at,
@@ -173,6 +179,54 @@ def ask_mczen_ai(
     db.add(user_msg)
     db.commit()
 
+    # 0. DETERMINISTIC SAFETY GATE FIRST (Runs BEFORE embedding / retrieval / LLM)
+    gate_status, gate_blocked, gate_alerts = evaluate_query_safety_gate(
+        db, request.query, target_profile
+    )
+    if gate_blocked:
+        block_lines = [
+            "### Deterministic Safety Gate: CONTRAINDICATED",
+            "This request was intercepted by McZEN AI's relational clinical safety gate **before invoking any AI model**:",
+        ]
+        for ga in gate_alerts:
+            block_lines.append(
+                f"- **{ga.product_name}** (`{ga.rule_code or 'SAFETY_RULE'}`): {ga.reason}"
+            )
+            if ga.alternative_suggestion:
+                block_lines.append(f"  - *Safer Clinical Alternative*: {ga.alternative_suggestion}")
+        block_lines.append(
+            "\nPlease consult your **Doctor** or **Ayurvedic Specialist** before using any flagged substance."
+        )
+        blocked_answer = "\n".join(block_lines)
+        ai_msg = ChatMessage(
+            session_id=session.id,
+            sender="ai",
+            content=blocked_answer,
+            sources_json=json.dumps([]),
+            safety_alerts_json=json.dumps([a.model_dump() for a in gate_alerts]),
+            model_used="deterministic-safety-gate",
+            latency_ms=0.0,
+        )
+        db.add(ai_msg)
+        db.commit()
+        log_audit(
+            db,
+            current_user,
+            "SAFETY_GATE_BLOCKED",
+            "chat_session",
+            str(session.id),
+            {"query": request.query[:200], "rules": [a.rule_code for a in gate_alerts]},
+        )
+        return RAGQueryResponse(
+            answer=blocked_answer,
+            sources=[],
+            safety_alerts=gate_alerts,
+            blocked_by_safety_gate=True,
+            session_id=session.id,
+            model_used="deterministic-safety-gate",
+            latency_ms=0.0,
+        )
+
     # 1. Generate embedding
     try:
         query_embedding = get_embedding(request.query, allow_offline_fallback=True)
@@ -182,22 +236,25 @@ def ask_mczen_ai(
             detail="Assistant temporarily unavailable. Please try again in a moment.",
         )
 
-    # 2. Vector similarity search across Company Products, Pharmacy Medicines/Supplements & Food Guidance
+    # 2. Vector similarity search across Company Products, Pharmacy Formulations (210+), Foods KB (330+) & Food Guidance
     product_hits = search_products(db, query_embedding, limit=3)
-    pharmacy_hits = search_pharmacy_products(db, query_embedding, limit=2)
+    pharmacy_hits = search_pharmacy_products(db, query_embedding, limit=3)
+    food_item_hits = search_foods(db, query_embedding, limit=3)
     food_hits = search_food_guidance(db, query_embedding, limit=2)
 
-    if not product_hits and not pharmacy_hits and not food_hits:
+    if not product_hits and not pharmacy_hits and not food_hits and not food_item_hits:
         return RAGQueryResponse(
             answer="I'm sorry, I could not find any Ayurvedic products, pharmacy references, or dietary guidelines in the knowledge base related to your query.",
             sources=[],
-            safety_alerts=[],
+            safety_alerts=gate_alerts,
             session_id=session.id,
         )
 
-    # 3. Screen retrieved products against patient safety profile
+    # 3. Screen retrieved products against patient safety profile + relational SafetyRule table
     matched_products = [p for p, _ in product_hits]
-    safety_alerts = screen_products_for_patient(matched_products, target_profile, oncology_context=request.query)
+    safety_alerts = gate_alerts + screen_products_for_patient(
+        matched_products, target_profile, oncology_context=request.query, db=db
+    )
 
     # 4. Build grounded contexts & ranked sources
     contexts = []
@@ -271,6 +328,29 @@ def ask_mczen_ai(
                 name=f"Diet & Exercise: {food.health_tag.replace('_', ' ').title()}",
                 source_type="food_guidance",
                 category="Home & Exercise",
+                relevance_score=score,
+            )
+        )
+
+    for f_item, score in food_item_hits:
+        contexts.append(
+            {
+                "type": f"IFCT / USDA Nutrition Food ({f_item.food_group})",
+                "name": f_item.name,
+                "category": f_item.prakriti_suitability or f_item.food_group,
+                "description": f"Serving: {f_item.serving_size}, {f_item.calories_kcal} kcal, Protein {f_item.protein_g}g, Fiber {f_item.fiber_g}g, Iron {f_item.iron_mg}mg, Calcium {f_item.calcium_mg}mg, GI {f_item.glycemic_index} ({f_item.glycemic_load}).",
+                "ingredients": f"Vata: {f_item.vata_effect}, Pitta: {f_item.pitta_effect}, Kapha: {f_item.kapha_effect}",
+                "benefits": f"Targets: {f_item.target_biomarkers or 'General nutrition'}. {f_item.clinical_notes or ''}",
+                "dosage": f_item.serving_size,
+                "side_effects": "Whole-food nutritional guidance.",
+            }
+        )
+        sources.append(
+            RAGProductSource(
+                id=f_item.id,
+                name=f"Food KB: {f_item.name}",
+                source_type="food_item",
+                category=f_item.food_group,
                 relevance_score=score,
             )
         )

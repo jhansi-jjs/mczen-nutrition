@@ -58,7 +58,7 @@ export default function Home() {
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <span className="px-4 py-1.5 rounded-full border border-[#0D7A5F]/30 bg-emerald-50 text-[#0D7A5F] text-xs sm:text-sm font-bold inline-flex items-center gap-2 mb-6">
               <Sparkles className="w-4 h-4" />
-              Mobile & Web Clinical Decision Support Platform
+              3-Portal Clinical Nutrition &amp; Ayurvedic Decision Support
             </span>
             <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0F2942] mb-6 leading-tight">
               Clinical Precision.<br />

@@ -6,10 +6,12 @@ from database import Base, EmbeddingVector
 
 
 class UserRole(str, enum.Enum):
-    ADMIN = "ADMIN"
     DOCTOR = "DOCTOR"
-    NUTRITIONIST = "NUTRITIONIST"
+    SPECIALIST = "SPECIALIST"
     PATIENT = "PATIENT"
+    # Legacy aliases preserved strictly for existing DB rows migration safety
+    NUTRITIONIST = "NUTRITIONIST"
+    ADMIN = "ADMIN"
     RECEPTIONIST = "RECEPTIONIST"
 
 
@@ -100,7 +102,7 @@ class Product(Base):
 
 class PharmacyProduct(Base):
     """
-    Standard Pharmacy OTC Supplements & Prescription Medicines Database.
+    Comprehensive Pharmacy OTC Supplements, Rx Medicines & Classical Ayurvedic Formulations.
     Zero-pricing policy enforced — strictly clinical/educational.
     """
     __tablename__ = "pharmacy_products"
@@ -110,6 +112,10 @@ class PharmacyProduct(Base):
     generic_name = Column(String, nullable=True)
     drug_class = Column(String, nullable=True)
     category = Column(String, nullable=True)
+    dosage_form = Column(String, nullable=True)  # Churna, Vati, Rasayana, Kashayam, Taila, Capsule, Tablet...
+    ayurvedic_classification = Column(String, nullable=True)  # Classical Ayurveda | Nutraceutical | OTC Drug | Rx Pharmaceutical
+    dosha_effect = Column(String, nullable=True)  # Balances Vata-Kapha, increases Pitta, Tridoshic, etc.
+    target_biomarkers = Column(Text, nullable=True)
     prescription_required = Column(Boolean, default=False)
     source_database = Column(String, nullable=True)
     description = Column(Text, nullable=True)
@@ -120,6 +126,58 @@ class PharmacyProduct(Base):
     health_tags = Column(Text, nullable=True)
 
     embedding = Column(EmbeddingVector(3072))
+
+
+class FoodItem(Base):
+    """
+    IFCT / USDA-Modeled Foods & Nutrition Knowledge Base (200+ Indian & Global Foods).
+    """
+    __tablename__ = "foods"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, index=True, nullable=False)
+    food_group = Column(String, index=True, nullable=False)
+    region_origin = Column(String, nullable=True)
+    serving_size = Column(String, nullable=True)
+    calories_kcal = Column(Float, nullable=True)
+    protein_g = Column(Float, nullable=True)
+    carbs_g = Column(Float, nullable=True)
+    fat_g = Column(Float, nullable=True)
+    fiber_g = Column(Float, nullable=True)
+    iron_mg = Column(Float, nullable=True)
+    vitamin_d_mcg = Column(Float, nullable=True)
+    vitamin_b12_mcg = Column(Float, nullable=True)
+    calcium_mg = Column(Float, nullable=True)
+    glycemic_index = Column(Integer, nullable=True)
+    glycemic_load = Column(String, nullable=True)  # Low | Medium | High
+    vata_effect = Column(String, nullable=True)  # Pacifies | Neutral | Aggravates
+    pitta_effect = Column(String, nullable=True)
+    kapha_effect = Column(String, nullable=True)
+    prakriti_suitability = Column(String, nullable=True)
+    target_biomarkers = Column(Text, nullable=True)
+    clinical_notes = Column(Text, nullable=True)
+
+    embedding = Column(EmbeddingVector(3072))
+
+
+class SafetyRule(Base):
+    """
+    Relational Deterministic Safety & Contraindication Rule Table.
+    Evaluated BEFORE any LLM call.
+    """
+    __tablename__ = "safety_rules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    rule_code = Column(String, unique=True, index=True, nullable=False)
+    rule_category = Column(String, index=True, nullable=False)
+    trigger_keyword = Column(String, nullable=False)
+    substance_pattern = Column(String, nullable=False)
+    min_age = Column(Integer, nullable=True)
+    max_age = Column(Integer, nullable=True)
+    severity = Column(String, nullable=False, default="CAUTION")  # SAFE | CAUTION | CONTRAINDICATED
+    clinical_rationale = Column(Text, nullable=False)
+    alternative_suggestion = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True)
 
 
 class FoodGuidance(Base):
@@ -224,7 +282,7 @@ class CarePlan(Base):
     patient_id = Column(Integer, ForeignKey("patient_profiles.id"), nullable=False)
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     approved_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    status = Column(String, default="DRAFT")  # DRAFT | APPROVED
+    status = Column(String, default="DRAFT")  # DRAFT | SPECIALIST_REVIEWED | APPROVED | REJECTED
     title = Column(String, nullable=False)
     goal_tags_json = Column(Text, nullable=True)
     regimen_json = Column(Text, nullable=True)
@@ -232,6 +290,10 @@ class CarePlan(Base):
     dietary_plan_json = Column(Text, nullable=True)
     recommended_exercises_json = Column(Text, nullable=True)
     lifestyle_notes = Column(Text, nullable=True)
+    specialist_notes = Column(Text, nullable=True)
+    doctor_review_notes = Column(Text, nullable=True)
+    seasonal_regimen = Column(Text, nullable=True)
+    progress_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     approved_at = Column(DateTime(timezone=True), nullable=True)
 

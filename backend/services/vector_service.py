@@ -2,7 +2,7 @@ from typing import List, Tuple
 import numpy as np
 from sqlalchemy.orm import Session
 from database import ACTIVE_DB_BACKEND
-from models import FoodGuidance, PharmacyProduct, Product
+from models import FoodGuidance, FoodItem, PharmacyProduct, Product
 
 
 def cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
@@ -57,6 +57,14 @@ def search_food_guidance(
     limit: int = 2,
 ) -> List[Tuple[FoodGuidance, float]]:
     return _search_model(db, FoodGuidance, query_embedding, limit)
+
+
+def search_foods(
+    db: Session,
+    query_embedding: List[float],
+    limit: int = 4,
+) -> List[Tuple[FoodItem, float]]:
+    return _search_model(db, FoodItem, query_embedding, limit)
 
 
 def rank_by_goals_and_similarity(

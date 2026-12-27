@@ -2,7 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from api.deps import require_roles
+from api.deps import DOCTOR_ROLES, SPECIALIST_ROLES, require_roles
 from core.ai import get_embedding
 from core.config import settings
 from database import ACTIVE_DB_BACKEND, get_db
@@ -32,7 +32,7 @@ def get_products(db: Session = Depends(get_db)):
 def create_product(
     payload: ProductCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     prod = Product(**payload.model_dump())
     prod.embedding = _build_product_embedding(prod)
@@ -48,7 +48,7 @@ def update_product(
     product_id: int,
     payload: ProductUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     prod = db.query(Product).filter(Product.id == product_id).first()
     if not prod:
@@ -66,7 +66,7 @@ def update_product(
 def delete_product(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     prod = db.query(Product).filter(Product.id == product_id).first()
     if not prod:
@@ -79,7 +79,7 @@ def delete_product(
 @router.post("/products/reindex")
 def reindex_knowledge_base(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     res = ensure_seeded(db, force_reseed=True)
     log_audit(db, current_user, "KNOWLEDGE_REINDEXED", "knowledge_base", "all", res)

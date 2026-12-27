@@ -1,11 +1,19 @@
 from typing import Dict, List, Optional, Tuple
 from models import PatientProfile
 from schemas import SafetyAlert
-from services.llm_router import generate_chat_completion, get_embedding as router_get_embedding
+from services.llm_router import (
+    generate_chat_completion,
+    get_embedding as router_get_embedding,
+    get_embeddings_batch as router_get_embeddings_batch,
+)
 
 
 def get_embedding(text: str, allow_offline_fallback: bool = True) -> List[float]:
     return router_get_embedding(text, allow_offline_fallback=allow_offline_fallback)
+
+
+def get_embeddings_batch(texts: List[str], allow_offline_fallback: bool = True) -> List[List[float]]:
+    return router_get_embeddings_batch(texts, allow_offline_fallback=allow_offline_fallback)
 
 
 def generate_clinical_answer(

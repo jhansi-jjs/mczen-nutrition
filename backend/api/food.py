@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from api.deps import require_roles
+from api.deps import DOCTOR_ROLES, SPECIALIST_ROLES, require_roles
 from core.ai import get_embedding
 from database import get_db
 from models import FoodGuidance, User, UserRole
@@ -26,7 +26,7 @@ def get_food_guidance(tag: Optional[str] = None, db: Session = Depends(get_db)):
 def create_food_guidance(
     payload: FoodGuidanceCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     embed_text = (
         f"Health Tag: {payload.health_tag}. Foods to favor: {payload.foods_to_favor}. "
@@ -47,7 +47,7 @@ def create_food_guidance(
 def delete_food_guidance(
     guidance_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(*(DOCTOR_ROLES | SPECIALIST_ROLES))),
 ):
     fg = db.query(FoodGuidance).filter(FoodGuidance.id == guidance_id).first()
     if not fg:

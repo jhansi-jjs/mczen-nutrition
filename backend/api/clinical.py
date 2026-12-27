@@ -4,18 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from api.care_plans import _serialize_plan
-from api.deps import require_roles
+from api.deps import CLINICIAN_ROLES, get_current_active_user, require_roles, resolve_target_patient_profile
 from api.labs import _serialize_lab
 from database import get_db
-from models import Assessment, CarePlan, ClinicalNote, LabReport, PatientProfile, User, UserRole
+from models import Assessment, AuditLog, CarePlan, ClinicalNote, LabReport, PatientProfile, SafetyRule, User, UserRole
 from schemas import (
     AssessmentResponse,
+    AuditLogResponse,
     ClinicalNoteCreate,
     ClinicalNoteResponse,
     PatientProfileResponse,
+    SafetyCheckRequest,
+    SafetyGateResponse,
+    SafetyRuleResponse,
 )
 from services.audit_service import log_audit
 from services.dosha_service import DOSHA_GENERAL_GUIDANCE
+from services.safety_service import evaluate_query_safety_gate, screen_patient_clinical_risks
 
 router = APIRouter(prefix="/clinical", tags=["Clinician Workspace"])
 
@@ -24,7 +29,7 @@ router = APIRouter(prefix="/clinical", tags=["Clinician Workspace"])
 def list_patients(
     search: str | None = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.NUTRITIONIST, UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.SPECIALIST)),
 ):
     query = db.query(PatientProfile).join(User, PatientProfile.user_id == User.id)
     if search:
@@ -37,7 +42,7 @@ def list_patients(
 def get_patient_clinical_chart(
     patient_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.NUTRITIONIST, UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.SPECIALIST)),
 ):
     profile = db.query(PatientProfile).filter(PatientProfile.id == patient_id).first()
     if not profile:
@@ -88,10 +93,12 @@ def get_patient_clinical_chart(
         for a in assessments
     ]
 
+    safety_alerts = screen_patient_clinical_risks(db, profile)
     log_audit(db, current_user, "CLINICAL_CHART_VIEWED", "patient_profile", str(patient_id))
 
     return {
         "profile": PatientProfileResponse.model_validate(profile),
+        "safety_alerts": safety_alerts,
         "assessments": serialized_assessments,
         "lab_reports": [_serialize_lab(r) for r in labs],
         "care_plans": [_serialize_plan(p) for p in plans],
@@ -104,7 +111,7 @@ def add_clinical_note(
     patient_id: int,
     payload: ClinicalNoteCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.NUTRITIONIST, UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.SPECIALIST)),
 ):
     profile = db.query(PatientProfile).filter(PatientProfile.id == patient_id).first()
     if not profile:
@@ -124,3 +131,49 @@ def add_clinical_note(
 
     log_audit(db, current_user, "CLINICAL_NOTE_CREATED", "clinical_note", str(note.id), {"patient_id": patient_id})
     return note
+
+
+@router.post("/safety-check", response_model=SafetyGateResponse)
+def run_deterministic_safety_check(
+    payload: SafetyCheckRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    profile = resolve_target_patient_profile(db, current_user, payload.patient_id)
+    status_str, blocked, alerts = evaluate_query_safety_gate(db, payload.query_or_substance, profile)
+    if blocked:
+        log_audit(
+            db,
+            current_user,
+            "SAFETY_GATE_BLOCKED",
+            "patient_profile",
+            str(profile.id),
+            {"substance": payload.query_or_substance, "rules": [a.rule_code for a in alerts]},
+        )
+    return SafetyGateResponse(overall_status=status_str, blocked=blocked, alerts=alerts)
+
+
+@router.get("/safety-rules", response_model=List[SafetyRuleResponse])
+def list_safety_rules(
+    category: str | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(SafetyRule).filter(SafetyRule.is_active.is_(True))
+    if category:
+        query = query.filter(SafetyRule.rule_category == category)
+    return query.order_by(SafetyRule.id.asc()).all()
+
+
+@router.get("/audit-logs", response_model=List[AuditLogResponse])
+def list_clinical_audit_logs(
+    limit: int = 80,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.SPECIALIST)),
+):
+    """Immutable clinical audit trail accessible to licensed clinicians/specialists (no Admin portal)."""
+    return (
+        db.query(AuditLog)
+        .order_by(AuditLog.created_at.desc())
+        .limit(min(limit, 250))
+        .all()
+    )

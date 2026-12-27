@@ -90,10 +90,9 @@ export default function RegisterPage() {
                 onChange={(e) => setRole(e.target.value)}
                 className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D7A5F]"
               >
-                <option value="PATIENT">Patient</option>
-                <option value="DOCTOR">Doctor</option>
-                <option value="NUTRITIONIST">Nutritionist</option>
-                <option value="ADMIN">Admin</option>
+                <option value="PATIENT">Patient Portal (/patient)</option>
+                <option value="DOCTOR">Doctor / Clinician Portal (/doctor)</option>
+                <option value="SPECIALIST">Ayurvedic &amp; Nutrition Specialist (/specialist)</option>
               </select>
             </div>
           </div>

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from models import UserRole
 
 
@@ -16,6 +16,15 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6)
     full_name: Optional[str] = None
+
+    @field_validator("role")
+    @classmethod
+    def validate_portal_role(cls, v: UserRole) -> UserRole:
+        if v == UserRole.NUTRITIONIST:
+            return UserRole.SPECIALIST
+        if v not in {UserRole.PATIENT, UserRole.DOCTOR, UserRole.SPECIALIST}:
+            raise ValueError("Role must be PATIENT, DOCTOR, or SPECIALIST.")
+        return v
 
 
 class PatientSafetyProfileUpdate(BaseModel):
@@ -56,8 +65,7 @@ class PatientProfileResponse(BaseModel):
     health_score: Optional[int] = None
     stress_level: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserResponse(UserBase):
@@ -65,8 +73,7 @@ class UserResponse(UserBase):
     is_active: bool
     patient_profile: Optional[PatientProfileResponse] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # -----------------
@@ -90,6 +97,34 @@ class SafetyAlert(BaseModel):
     product_name: str
     severity: str  # SAFE | CAUTION | CONTRAINDICATED
     reason: str
+    rule_code: Optional[str] = None
+    alternative_suggestion: Optional[str] = None
+
+
+class SafetyRuleResponse(BaseModel):
+    id: int
+    rule_code: str
+    rule_category: str
+    trigger_keyword: str
+    substance_pattern: str
+    min_age: Optional[int] = None
+    max_age: Optional[int] = None
+    severity: str
+    clinical_rationale: str
+    alternative_suggestion: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SafetyCheckRequest(BaseModel):
+    patient_id: Optional[int] = None
+    query_or_substance: str = Field(..., min_length=2)
+
+
+class SafetyGateResponse(BaseModel):
+    overall_status: str  # SAFE | CAUTION | CONTRAINDICATED
+    blocked: bool = False
+    alerts: List[SafetyAlert] = []
 
 
 # -----------------
@@ -114,6 +149,7 @@ class RAGQueryResponse(BaseModel):
     answer: str
     sources: List[RAGProductSource]
     safety_alerts: List[SafetyAlert] = []
+    blocked_by_safety_gate: bool = False
     session_id: Optional[int] = None
     model_used: str = "gemini-3.6-flash"
     latency_ms: Optional[float] = None
@@ -126,6 +162,7 @@ class ChatMessageResponse(BaseModel):
     content: str
     sources: List[RAGProductSource] = []
     safety_alerts: List[SafetyAlert] = []
+    blocked_by_safety_gate: bool = False
     model_used: Optional[str] = None
     latency_ms: Optional[float] = None
     created_at: Optional[datetime] = None
@@ -194,8 +231,7 @@ class ProductUpdate(BaseModel):
 class ProductResponse(ProductBase):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PharmacyProductBase(BaseModel):
@@ -203,6 +239,10 @@ class PharmacyProductBase(BaseModel):
     generic_name: Optional[str] = None
     drug_class: Optional[str] = None
     category: Optional[str] = None
+    dosage_form: Optional[str] = None
+    ayurvedic_classification: Optional[str] = None
+    dosha_effect: Optional[str] = None
+    target_biomarkers: Optional[str] = None
     prescription_required: bool = False
     source_database: Optional[str] = None
     description: Optional[str] = None
@@ -220,8 +260,41 @@ class PharmacyProductCreate(PharmacyProductBase):
 class PharmacyProductResponse(PharmacyProductBase):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FoodItemBase(BaseModel):
+    name: str
+    food_group: str
+    region_origin: Optional[str] = None
+    serving_size: Optional[str] = None
+    calories_kcal: Optional[float] = None
+    protein_g: Optional[float] = None
+    carbs_g: Optional[float] = None
+    fat_g: Optional[float] = None
+    fiber_g: Optional[float] = None
+    iron_mg: Optional[float] = None
+    vitamin_d_mcg: Optional[float] = None
+    vitamin_b12_mcg: Optional[float] = None
+    calcium_mg: Optional[float] = None
+    glycemic_index: Optional[int] = None
+    glycemic_load: Optional[str] = None
+    vata_effect: Optional[str] = None
+    pitta_effect: Optional[str] = None
+    kapha_effect: Optional[str] = None
+    prakriti_suitability: Optional[str] = None
+    target_biomarkers: Optional[str] = None
+    clinical_notes: Optional[str] = None
+
+
+class FoodItemCreate(FoodItemBase):
+    pass
+
+
+class FoodItemResponse(FoodItemBase):
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FoodGuidanceCreate(BaseModel):
@@ -238,8 +311,7 @@ class FoodGuidanceResponse(BaseModel):
     foods_to_limit: Optional[str] = None
     related_products: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # -----------------
@@ -285,8 +357,7 @@ class AssessmentResponse(BaseModel):
     ai_recommendations: Optional[str] = None
     dosha_diet_guidance: Optional[Dict[str, Any]] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # -----------------
@@ -388,8 +459,34 @@ class CarePlanResponse(BaseModel):
     dietary_plan: Dict[str, List[str]] = {}
     recommended_exercises: List[ExerciseRecommendation] = []
     lifestyle_notes: Optional[str] = None
+    specialist_notes: Optional[str] = None
+    doctor_review_notes: Optional[str] = None
+    seasonal_regimen: Optional[str] = None
+    progress: Dict[str, Any] = {}
     created_at: Optional[datetime] = None
     approved_at: Optional[datetime] = None
+
+
+class CarePlanReviewRequest(BaseModel):
+    decision: str = Field(..., pattern="^(APPROVED|REJECTED)$")
+    doctor_review_notes: Optional[str] = None
+    title: Optional[str] = None
+    regimen: Optional[List[RegimenItem]] = None
+    pharmacy_regimen: Optional[List[RegimenItem]] = None
+    lifestyle_notes: Optional[str] = None
+
+
+class CarePlanSpecialistCustomizeRequest(BaseModel):
+    seasonal_regimen: Optional[str] = None
+    specialist_notes: Optional[str] = None
+    dietary_plan: Optional[Dict[str, List[str]]] = None
+    regimen: Optional[List[RegimenItem]] = None
+
+
+class CarePlanProgressUpdate(BaseModel):
+    completed_days: List[int] = []
+    checked_tasks: Dict[str, bool] = {}
+    reminders_enabled: bool = True
 
 
 # -----------------
@@ -413,8 +510,7 @@ class ClinicalNoteResponse(BaseModel):
     plan: Optional[str] = None
     created_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AuditLogResponse(BaseModel):
@@ -427,8 +523,7 @@ class AuditLogResponse(BaseModel):
     details_json: Optional[str] = None
     created_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SystemStatusResponse(BaseModel):

@@ -58,6 +58,41 @@ def get_embedding(text: str, allow_offline_fallback: bool = True) -> List[float]
     return deterministic_fallback_embedding(text, settings.EMBEDDING_DIM)
 
 
+def get_embeddings_batch(
+    texts: List[str],
+    allow_offline_fallback: bool = True,
+    batch_size: int = 80,
+) -> List[List[float]]:
+    """
+    Batches embeddings (up to 80 texts per Gemini request) for fast startup seeding
+    of 200+ pharmacy formulations and 200+ foods.
+    """
+    if not texts:
+        return []
+
+    client = _get_gemini_client()
+    if client:
+        all_vecs: List[List[float]] = []
+        try:
+            for start in range(0, len(texts), batch_size):
+                chunk = texts[start : start + batch_size]
+                res = client.models.embed_content(
+                    model=settings.EMBEDDING_MODEL,
+                    contents=chunk,
+                )
+                all_vecs.extend(list(emb.values) for emb in res.embeddings)
+            if len(all_vecs) == len(texts):
+                return all_vecs
+        except Exception as exc:
+            logger.warning("Gemini batch embedding failed (%s), using fallback", exc)
+            if not allow_offline_fallback:
+                raise
+    elif not allow_offline_fallback:
+        raise ValueError("GEMINI_API_KEY is missing from .env")
+
+    return [deterministic_fallback_embedding(t, settings.EMBEDDING_DIM) for t in texts]
+
+
 def _call_gemini(system_prompt: str, user_message: str, temperature: float) -> str:
     client = _get_gemini_client()
     if not client:

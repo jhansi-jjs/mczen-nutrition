@@ -226,7 +226,7 @@ def build_supportive_recommendations(
     )
     company_supplements: List[SupplementSuggestion] = []
     for prod, score in product_hits:
-        alert = evaluate_product_safety(prod, profile, oncology_context=oncology_ctx)
+        alert = evaluate_product_safety(prod, profile, oncology_context=oncology_ctx, db=db)
         company_supplements.append(
             SupplementSuggestion(
                 name=prod.name,

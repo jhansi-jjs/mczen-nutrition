@@ -2,12 +2,33 @@ export interface SafetyAlert {
   product_name: string;
   severity: "SAFE" | "CAUTION" | "CONTRAINDICATED";
   reason: string;
+  rule_code?: string | null;
+  alternative_suggestion?: string | null;
+}
+
+export interface SafetyRule {
+  id: number;
+  rule_code: string;
+  rule_category: string;
+  trigger_keyword: string;
+  substance_pattern: string;
+  min_age?: number | null;
+  max_age?: number | null;
+  severity: "SAFE" | "CAUTION" | "CONTRAINDICATED";
+  clinical_rationale: string;
+  alternative_suggestion?: string | null;
+}
+
+export interface SafetyGateResponse {
+  overall_status: "SAFE" | "CAUTION" | "CONTRAINDICATED";
+  blocked: boolean;
+  alerts: SafetyAlert[];
 }
 
 export interface RAGProductSource {
   id: number;
   name: string;
-  source_type?: "product" | "pharmacy" | "food_guidance";
+  source_type?: "product" | "pharmacy" | "food_guidance" | "food_item";
   category?: string;
   relevance_score: number;
 }
@@ -18,6 +39,7 @@ export interface ChatMessage {
   content: string;
   sources?: RAGProductSource[];
   safety_alerts?: SafetyAlert[];
+  blocked_by_safety_gate?: boolean;
   model_used?: string;
   latency_ms?: number;
   created_at?: string;
@@ -60,7 +82,7 @@ export interface PatientProfile {
 export interface UserProfile {
   id: number;
   email: string;
-  role: "ADMIN" | "DOCTOR" | "NUTRITIONIST" | "PATIENT" | "RECEPTIONIST";
+  role: "DOCTOR" | "SPECIALIST" | "PATIENT" | "NUTRITIONIST";
   is_active: boolean;
   patient_profile?: PatientProfile | null;
 }
@@ -90,6 +112,10 @@ export interface PharmacyProduct {
   generic_name?: string;
   drug_class?: string;
   category?: string;
+  dosage_form?: string;
+  ayurvedic_classification?: string;
+  dosha_effect?: string;
+  target_biomarkers?: string;
   prescription_required: boolean;
   source_database?: string;
   description?: string;
@@ -98,6 +124,31 @@ export interface PharmacyProduct {
   typical_regimen?: string;
   warnings?: string;
   health_tags?: string;
+}
+
+export interface FoodItem {
+  id: number;
+  name: string;
+  food_group: string;
+  region_origin?: string;
+  serving_size?: string;
+  calories_kcal?: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fat_g?: number;
+  fiber_g?: number;
+  iron_mg?: number;
+  vitamin_d_mcg?: number;
+  vitamin_b12_mcg?: number;
+  calcium_mg?: number;
+  glycemic_index?: number;
+  glycemic_load?: string;
+  vata_effect?: string;
+  pitta_effect?: string;
+  kapha_effect?: string;
+  prakriti_suitability?: string;
+  target_biomarkers?: string;
+  clinical_notes?: string;
 }
 
 export interface FoodGuidanceItem {
@@ -204,10 +255,16 @@ export interface RegimenItem {
   safety_note?: string;
 }
 
+export interface CarePlanProgress {
+  completed_days: number[];
+  checked_tasks: Record<string, boolean>;
+  reminders_enabled: boolean;
+}
+
 export interface CarePlan {
   id: number;
   patient_id: number;
-  status: "DRAFT" | "APPROVED";
+  status: "DRAFT" | "SPECIALIST_REVIEWED" | "APPROVED" | "REJECTED";
   title: string;
   goal_tags: string[];
   regimen: RegimenItem[];
@@ -218,8 +275,19 @@ export interface CarePlan {
   };
   recommended_exercises: ExerciseRecommendation[];
   lifestyle_notes?: string;
+  specialist_notes?: string;
+  doctor_review_notes?: string;
+  seasonal_regimen?: string;
+  progress?: CarePlanProgress;
   created_at?: string;
   approved_at?: string;
+}
+
+export interface CarePlanQueueItem {
+  plan: CarePlan;
+  patient: PatientProfile;
+  safety_risks: SafetyAlert[];
+  latest_lab_triage?: string | null;
 }
 
 export interface ClinicalNote {
@@ -233,10 +301,28 @@ export interface ClinicalNote {
   created_at?: string;
 }
 
+export interface AuditLogEntry {
+  id: number;
+  user_id?: number;
+  user_email?: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  details_json?: string;
+  created_at?: string;
+}
+
 export interface SystemStatus {
   active_model: string;
   fallback_models: string[];
   db_backend: string;
   status: string;
   version: string;
+}
+
+export function getPortalPathForRole(role?: string): string {
+  const r = (role || "").toUpperCase();
+  if (r === "DOCTOR") return "/doctor";
+  if (r === "SPECIALIST" || r === "NUTRITIONIST") return "/specialist";
+  return "/patient";
 }

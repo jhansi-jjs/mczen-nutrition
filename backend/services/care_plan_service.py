@@ -41,7 +41,7 @@ def build_care_plan(
     regimen: List[RegimenItem] = []
 
     for idx, prod in enumerate(matched_products):
-        safety = evaluate_product_safety(prod, profile)
+        safety = evaluate_product_safety(prod, profile, db=db)
         dosage_text = prod.usage or prod.dosage or "As directed by healthcare practitioner"
         slot = slots[idx % len(slots)]
         if "sleep" in (prod.health_tags or "").lower() or "coffee" in prod.name.lower():
@@ -73,7 +73,9 @@ def build_care_plan(
 
     pharmacy_regimen: List[RegimenItem] = []
     for pp in matched_pharmacy:
+        pp_alert = evaluate_product_safety(pp, profile, db=db)
         src_attribution = f" Source: {pp.source_database}." if pp.source_database else ""
+        comb_note = pp_alert.reason if pp_alert.severity != "SAFE" else ((pp.warnings or "") + src_attribution)
         pharmacy_regimen.append(
             RegimenItem(
                 time_of_day="As Scheduled / With Meals",
@@ -82,8 +84,8 @@ def build_care_plan(
                 prescription_required=bool(pp.prescription_required),
                 category=pp.drug_class or pp.category,
                 dosage=pp.typical_regimen or "Verify dosing with pharmacist or physician",
-                safety_status="CAUTION" if pp.prescription_required else "SAFE",
-                safety_note=(pp.warnings or "") + src_attribution,
+                safety_status="CONTRAINDICATED" if pp_alert.severity == "CONTRAINDICATED" else ("CAUTION" if pp.prescription_required or pp_alert.severity == "CAUTION" else "SAFE"),
+                safety_note=comb_note.strip(),
             )
         )
 

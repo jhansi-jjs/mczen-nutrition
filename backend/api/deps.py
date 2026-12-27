@@ -10,7 +10,9 @@ from schemas import TokenData
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-CLINICIAN_ROLES = {UserRole.DOCTOR, UserRole.NUTRITIONIST, UserRole.ADMIN}
+DOCTOR_ROLES = {UserRole.DOCTOR}
+SPECIALIST_ROLES = {UserRole.SPECIALIST, UserRole.NUTRITIONIST}
+CLINICIAN_ROLES = DOCTOR_ROLES | SPECIALIST_ROLES
 
 
 def get_current_user(
@@ -45,10 +47,13 @@ def get_current_active_user(current_user: User = Depends(get_current_user)) -> U
 
 def require_roles(*allowed_roles: UserRole):
     def _role_guard(current_user: User = Depends(get_current_active_user)) -> User:
-        if current_user.role not in allowed_roles:
+        effective_allowed = set(allowed_roles)
+        if UserRole.SPECIALIST in effective_allowed:
+            effective_allowed.add(UserRole.NUTRITIONIST)
+        if current_user.role not in effective_allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to perform this clinical/admin action.",
+                detail="You do not have permission to perform this clinical portal action.",
             )
         return current_user
 
